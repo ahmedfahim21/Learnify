@@ -22,7 +22,13 @@ const resourceSchema = z.object({
     video_captions_resources: z.array(z.object({ file: z.string(), language: z.string() })).nullish(),
   }).nullish(),
 });
-const gallerySchema = z.object({ title: z.string().min(1), videos: z.array(resourceSchema) });
+const gallerySchema = z.object({
+  title: z.string().min(1),
+  videos: z.union([
+    z.array(resourceSchema),
+    z.object({ content: z.array(z.string()) }).transform((refs) => refs.content),
+  ]).nullish(),
+});
 const contentMapSchema = z.record(z.string(), z.string());
 const resourceType = z.object({ resourcetype: z.string().nullish() });
 
@@ -90,11 +96,16 @@ export async function fetchMitOcwOutline(sourceUrl: string, fetcher: typeof fetc
     });
     const outline = new Map<string, MitOcwLecture>();
     for (const group of await mapBatch(galleries, async (url) => gallerySchema.parse(await json(url)))) {
-      for (const video of group.videos) {
-        const src = contentMap[video.uid];
+      const entries: (string | z.infer<typeof resourceSchema>)[] = group.videos ?? [];
+      const candidates = await mapBatch(entries, async (entry) => {
+        const uid = typeof entry === "string" ? entry : entry.uid;
+        const src = contentMap[uid];
         const url = src ? courseFile(course, src, "resources") : null;
-        if (!url?.pathname.endsWith("/data.json")) throw new Error(`Missing resource URL for gallery video ${video.uid}`);
-        const lecture = parseLecture(course, metadata.license, video, url, group.title);
+        if (!url?.pathname.endsWith("/data.json")) throw new Error(`Missing resource URL for gallery video ${uid}`);
+        const video = typeof entry === "string" ? resourceSchema.parse(await json(url)) : entry;
+        return parseLecture(course, metadata.license, video, url, group.title);
+      });
+      for (const lecture of candidates) {
         if (lecture && !outline.has(lecture.sourceUrl)) outline.set(lecture.sourceUrl, lecture);
       }
     }

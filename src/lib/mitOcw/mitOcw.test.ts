@@ -122,6 +122,21 @@ describe("MIT OpenCourseWare outlines", () => {
     ]);
   });
 
+  it("resolves legacy gallery references and skips nested pages without videos", async () => {
+    const gallery = base + "video_galleries/week-one/data.json";
+    const assignment = base + "video_galleries/week-one/assignment/data.json";
+    const fetcher = responses({
+      [base + "data.json"]: course,
+      [base + "content_map.json"]: { gallery, assignment, [id]: resource + "data.json" },
+      [gallery]: { title: "Week one", videos: { content: [id] } },
+      [assignment]: { title: "Assignment" },
+      [resource + "data.json"]: video,
+    });
+    expect(await fetchMitOcwOutline(base, fetcher)).toEqual([
+      { title: video.title, sourceUrl: resource, unitName: "Week one", youtubeId: "ZA-tUyM_y7s", vttRefs: { English: caption } },
+    ]);
+  });
+
   it("reports a failed index fetch instead of caching an empty outline", async () => {
     const fetcher = responses({
       [base + "data.json"]: course,
