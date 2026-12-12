@@ -48,6 +48,8 @@ const lecture = {
   courseId: 111106146,
   position: 0,
   nptelLessonId: 1,
+  sourceUrl: null,
+  course: { provider: "nptel", title: "Basic Calculus", professor: "Prof. S. Kumaresan", term: null },
   unitName: "Week 1",
   title: "The Real line - Part 1",
   youtubeId: "suv-iQnlETc",
@@ -98,6 +100,7 @@ describe("GET /api/lectures/[lectureId]", () => {
     const body = await res.json();
     expect(body).toEqual({
       lecture: { id: ID, courseId: 111106146, position: 0, unitName: "Week 1", title: "The Real line - Part 1", youtubeId: "suv-iQnlETc" },
+      attribution: null,
       status: statusOf(true),
       subtitles: {
         en: { lang: "en", source: "youtube", durationSec: 4, segments: [{ i: 0, startSec: 1, endSec: 4, text: "en:Hello." }] },
@@ -109,6 +112,39 @@ describe("GET /api/lectures/[lectureId]", () => {
     });
     const raw = JSON.stringify(body);
     expect(raw).not.toMatch(/answerIndex|because c|drive-secret-ref/);
+  });
+
+  it("includes MIT attribution and serves the timed MIT transcript", async () => {
+    const sourceUrl = "https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/resources/lecture-1-the-geometry-of-linear-equations/";
+    mocks.getLecture.mockResolvedValue({
+      ...lecture,
+      courseId: -1,
+      nptelLessonId: null,
+      unitName: "Lecture videos",
+      title: "Lecture 1: The geometry of linear equations",
+      youtubeId: "J7DzL2_Na80",
+      sourceUrl,
+      course: { provider: "mitOcw", title: "Linear Algebra", professor: "Prof. Gilbert Strang", term: "Spring 2010" },
+    });
+    mocks.getStoredTranscript.mockResolvedValue({ lang: "en", source: "mitOcw", durationSec: 4, segments });
+    mocks.getStoredPack.mockResolvedValue(null);
+
+    const res = await viewGET(req(), ctx());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      lecture: {
+        id: ID,
+        courseId: -1,
+        position: 0,
+        unitName: "Lecture videos",
+        title: "Lecture 1: The geometry of linear equations",
+        youtubeId: "J7DzL2_Na80",
+      },
+      attribution: { courseTitle: "Linear Algebra", professor: "Prof. Gilbert Strang", term: "Spring 2010", sourceUrl },
+      status: statusOf(true),
+      subtitles: { en: { lang: "en", source: "mitOcw", durationSec: 4, segments } },
+      pack: null,
+    });
   });
 
   it("is edge-cacheable only once fully ready", async () => {

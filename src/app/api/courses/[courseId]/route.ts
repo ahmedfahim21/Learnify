@@ -1,4 +1,5 @@
 import { getCourseWithLectures, NOT_READY, studyReadiness, toCourseDto, toLectureDto } from "@/lib/courses/repo";
+import { parseCourseId } from "@/lib/courses/providers";
 import { NptelFetchError } from "@/lib/nptel/client";
 import { NptelFormatError } from "@/lib/nptel/decode";
 
@@ -7,13 +8,13 @@ export const runtime = "nodejs";
 type RouteContext = { params: Promise<{ courseId: string }> };
 
 /**
- * A course and its lectures. The first request for a course fetches its
- * outline from NPTEL; later ones read Postgres. Public, like the catalogue.
+ * A public course and its lectures. An uncached NPTEL outline is fetched
+ * on first request. MIT OpenCourseWare outlines are already in Postgres.
  */
 export async function GET(_request: Request, context: RouteContext): Promise<Response> {
   const { courseId: raw } = await context.params;
-  const courseId = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(courseId)) {
+  const courseId = parseCourseId(raw);
+  if (courseId === null) {
     return Response.json({ error: "Course id must be a number." }, { status: 400 });
   }
 

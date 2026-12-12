@@ -38,7 +38,7 @@ async function main() {
     const all = await db
       .select({ id: courses.id, title: courses.title })
       .from(courses)
-      .where(and(eq(courses.disciplineId, disciplineId), eq(courses.contentType, "Video")))
+      .where(and(eq(courses.provider, "nptel"), eq(courses.disciplineId, disciplineId), eq(courses.contentType, "Video")))
       .orderBy(asc(courses.id));
     const step = Math.max(1, all.length / CANDIDATES_PER_DISCIPLINE);
     const candidates = Array.from({ length: Math.min(CANDIDATES_PER_DISCIPLINE, all.length) }, (_, n) => all[Math.floor(n * step)]);

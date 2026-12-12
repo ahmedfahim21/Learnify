@@ -2,18 +2,20 @@ import { z } from "zod";
 
 import { COURSE_PAGE_SIZE, decodeCursor, lectureCounts, listCourses, listDisciplines, listFeatured, toCourseDto } from "@/lib/courses/repo";
 import type { Course } from "@/db/schema";
+import { COURSE_PROVIDERS } from "@/lib/courses/providers";
 
 export const runtime = "nodejs";
 
 const query = z.object({
   discipline: z.coerce.number().int().positive().optional(),
+  provider: z.enum(COURSE_PROVIDERS).optional(),
   q: z.string().trim().max(100).optional(),
   cursor: z.string().transform((raw, ctx) => decodeCursor(raw) ?? (ctx.addIssue({ code: "custom", message: "Invalid cursor" }), z.NEVER)).optional(),
   featured: z.enum(["1"]).optional(),
 });
 
 /**
- * Browse the video courses in the bank. Public: it's NPTEL's own catalogue.
+ * Browse the public video course bank.
  * The first page also carries the disciplines, for the filter.
  */
 export async function GET(request: Request): Promise<Response> {
@@ -22,7 +24,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!parsed.success) {
     return Response.json({ error: "Invalid query", issues: parsed.error.issues }, { status: 400 });
   }
-  const { discipline, q, cursor, featured } = parsed.data;
+  const { discipline, provider, q, cursor, featured } = parsed.data;
   if (featured) {
     return Response.json(
       { courses: await withCounts(await listFeatured()) },
@@ -30,9 +32,9 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
   const [page, disciplines] = await Promise.all([
-    listCourses({ disciplineId: discipline, q: q || undefined, cursor, limit: COURSE_PAGE_SIZE }),
+    listCourses({ disciplineId: discipline, provider, q: q || undefined, cursor, limit: COURSE_PAGE_SIZE }),
     // The filter chips only need the list once, with the first page.
-    cursor === undefined ? listDisciplines() : null,
+    cursor === undefined ? listDisciplines(provider) : null,
   ]);
   return Response.json({
     courses: await withCounts(page.courses),

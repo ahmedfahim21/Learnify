@@ -36,6 +36,9 @@ const { NptelFetchError } = await import("@/lib/nptel/client");
 
 const course: Course = {
   id: 106106127,
+  provider: "nptel",
+  sourceUrl: null,
+  term: null,
   title: "Programming, Data Structures and Algorithms using C",
   professor: "Prof. Hema A Murthy",
   institute: "IIT Madras",
@@ -54,6 +57,7 @@ const lecture: Lecture = {
   courseId: 106106127,
   position: 0,
   nptelLessonId: 1,
+  sourceUrl: null,
   unitName: "Basic Programming Constructs",
   title: "Introduction to Computers and Programming",
   youtubeId: "DYFhgnaZCRE",
@@ -64,6 +68,9 @@ const lecture: Lecture = {
 
 const expectedCourse = {
   id: 106106127,
+  provider: "nptel",
+  sourceUrl: null,
+  term: null,
   title: "Programming, Data Structures and Algorithms using C",
   professor: "Prof. Hema A Murthy",
   institute: "IIT Madras",
@@ -72,6 +79,33 @@ const expectedCourse = {
   humanLangs: ["hi", "ta"],
   lectureCount: 42,
   captionShare: 0.95,
+};
+
+const mitCourse: Course = {
+  ...course,
+  id: -2,
+  provider: "mitOcw",
+  title: "Introduction to Algorithms",
+  professor: "Prof. Erik Demaine, Dr. Jason Ku, Prof. Justin Solomon",
+  institute: "Massachusetts Institute of Technology",
+  sourceUrl: "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+  term: "Spring 2020",
+  humanLangs: [],
+  captionShare: 1,
+};
+const expectedMitCourse = {
+  id: -2,
+  provider: "mitOcw",
+  title: "Introduction to Algorithms",
+  professor: "Prof. Erik Demaine, Dr. Jason Ku, Prof. Justin Solomon",
+  institute: "Massachusetts Institute of Technology",
+  sourceUrl: "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+  term: "Spring 2020",
+  disciplineId: 106,
+  disciplineName: "Computer Science and Engineering",
+  humanLangs: [],
+  lectureCount: 21,
+  captionShare: 1,
 };
 
 const ctx = (courseId: string) => ({ params: Promise.resolve({ courseId }) });
@@ -90,8 +124,25 @@ describe("GET /api/courses", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ courses: [expectedCourse], nextCursor: "0.106106127" });
     // The cursor carries the coverage tier the previous page ended in, and its last id.
-    expect(mocks.listCourses).toHaveBeenCalledWith({ disciplineId: 106, q: "data", cursor: { tier: 1, id: 5 }, limit: PAGE_SIZE });
+    expect(mocks.listCourses).toHaveBeenCalledWith({ disciplineId: 106, provider: undefined, q: "data", cursor: { tier: 1, id: 5 }, limit: PAGE_SIZE });
     expect(mocks.listDisciplines).not.toHaveBeenCalled();
+  });
+
+  it("filters by MIT OCW and pages from a negative course id", async () => {
+    mocks.listCourses.mockResolvedValue({ courses: [mitCourse], nextCursor: "0.-2" });
+    mocks.lectureCounts.mockResolvedValue(new Map([[-2, 21]]));
+    const res = await listGET(new Request("http://x/api/courses?provider=mitOcw&cursor=0.-3"));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ courses: [expectedMitCourse], nextCursor: "0.-2" });
+    expect(mocks.listCourses).toHaveBeenCalledWith({ disciplineId: undefined, provider: "mitOcw", q: undefined, cursor: { tier: 0, id: -3 }, limit: PAGE_SIZE });
+    expect(mocks.lectureCounts).toHaveBeenCalledWith([-2]);
+    expect(mocks.listDisciplines).not.toHaveBeenCalled();
+  });
+
+  it("scopes the first page's disciplines to the selected provider", async () => {
+    mocks.listCourses.mockResolvedValue({ courses: [], nextCursor: null });
+    await listGET(new Request("http://x/api/courses?provider=nptel"));
+    expect(mocks.listDisciplines).toHaveBeenCalledWith("nptel");
   });
 
   it("includes the disciplines with the first page only", async () => {
@@ -122,10 +173,10 @@ describe("GET /api/courses", () => {
   it("treats a blank search as no search", async () => {
     mocks.listCourses.mockResolvedValue({ courses: [], nextCursor: null });
     await listGET(new Request("http://x/api/courses?q=%20%20"));
-    expect(mocks.listCourses).toHaveBeenCalledWith({ disciplineId: undefined, q: undefined, cursor: undefined, limit: PAGE_SIZE });
+    expect(mocks.listCourses).toHaveBeenCalledWith({ disciplineId: undefined, provider: undefined, q: undefined, cursor: undefined, limit: PAGE_SIZE });
   });
 
-  it.each(["discipline=abc", "cursor=-1", "cursor=5", "cursor=3.5", "cursor=1.x", `q=${"x".repeat(101)}`])("rejects %s without querying", async (qs) => {
+  it.each(["discipline=abc", "provider=unknown", "cursor=-1", "cursor=5", "cursor=3.5", "cursor=1.x", "cursor=0.-2147483649", `q=${"x".repeat(101)}`])("rejects %s without querying", async (qs) => {
     const res = await listGET(new Request(`http://x/api/courses?${qs}`));
     expect(res.status).toBe(400);
     expect(mocks.listCourses).not.toHaveBeenCalled();
@@ -133,6 +184,37 @@ describe("GET /api/courses", () => {
 });
 
 describe("GET /api/courses/[courseId]", () => {
+  it("returns an MIT course and a studyable lecture with an English caption track", async () => {
+    const mitLecture = {
+      ...lecture,
+      courseId: -2,
+      nptelLessonId: null,
+      unitName: "Lecture videos",
+      title: "Lecture 1: Algorithms and Computation",
+      youtubeId: "ZA-tUyM_y7s",
+      sourceUrl: mitCourse.sourceUrl + "resources/lecture-1-algorithms-and-computation/",
+      vttRefs: { English: mitCourse.sourceUrl + "dd0823c3851b5df3a7e0b447eaa76050_ZA-tUyM_y7s.vtt" },
+    };
+    mocks.getCourseWithLectures.mockResolvedValue({ course: mitCourse, lectures: [mitLecture] });
+    const res = await courseGET(new Request("http://x"), ctx("-2"));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      course: { ...expectedMitCourse, lectureCount: 1 },
+      lectures: [{
+        id: lecture.id,
+        position: 0,
+        nptelLessonId: null,
+        unitName: "Lecture videos",
+        title: "Lecture 1: Algorithms and Computation",
+        youtubeId: "ZA-tUyM_y7s",
+        captionLangs: ["en"],
+        ready: { notes: [], quiz: [], pack: [], transcript: false },
+        studyable: true,
+      }],
+    });
+    expect(mocks.getCourseWithLectures).toHaveBeenCalledWith(-2);
+  });
+
   it("returns the course and its lectures, without caption references", async () => {
     mocks.getCourseWithLectures.mockResolvedValue({ course, lectures: [lecture] });
     const res = await courseGET(new Request("http://x"), ctx("106106127"));
@@ -186,7 +268,7 @@ describe("GET /api/courses/[courseId]", () => {
     expect((await courseGET(new Request("http://x"), ctx("1"))).status).toBe(404);
   });
 
-  it.each(["abc", "12.5", "-3", "1e5"])("400s a malformed id %s without querying", async (id) => {
+  it.each(["abc", "12.5", "--3", "1e5", "2147483648"])("400s a malformed id %s without querying", async (id) => {
     expect((await courseGET(new Request("http://x"), ctx(id))).status).toBe(400);
     expect(mocks.getCourseWithLectures).not.toHaveBeenCalled();
   });

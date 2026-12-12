@@ -37,7 +37,11 @@ describe("page cursor", () => {
     expect(decodeCursor("2.106106127")).toEqual({ tier: 2, id: 106106127 });
   });
 
-  it.each(["5", "3.5", "1.", ".5", "1.5.6", "1.-5", "a.b"])("rejects %s", (raw) => {
+  it("round trips a seeded MIT course id", () => {
+    expect(decodeCursor(encodeCursor({ tier: 0, id: -2 }))).toEqual({ tier: 0, id: -2 });
+  });
+
+  it.each(["5", "3.5", "1.", ".5", "1.5.6", "1.--5", "a.b"])("rejects %s", (raw) => {
     expect(decodeCursor(raw)).toBeNull();
   });
 });

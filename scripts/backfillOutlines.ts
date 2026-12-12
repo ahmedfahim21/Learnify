@@ -24,7 +24,7 @@ async function main() {
   const todo = await getDb()
     .select({ id: courses.id })
     .from(courses)
-    .where(and(eq(courses.contentType, "Video"), isNull(courses.outlineFetchedAt)))
+    .where(and(eq(courses.provider, "nptel"), eq(courses.contentType, "Video"), isNull(courses.outlineFetchedAt)))
     .orderBy(asc(courses.id));
   console.log(`${todo.length} courses to fetch`);
 

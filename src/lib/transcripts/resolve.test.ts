@@ -16,6 +16,7 @@ function sources(over: Partial<TranscriptSources> = {}): TranscriptSources {
       if (ref === "ta-ref") return TA_VTT;
       throw new Error("NPTEL VTT x: download failed (HTTP 404)");
     }),
+    mitOcwVtt: vi.fn(async () => { throw new Error("MIT caption file unavailable"); }),
     youtubeCues: vi.fn(async () => [
       { startSec: 1, endSec: 4, text: "Hello, so this is course on Basic Calculus." },
       { startSec: 4, endSec: 9, text: "It is the first part." },
