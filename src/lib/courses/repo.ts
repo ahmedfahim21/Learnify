@@ -89,8 +89,8 @@ export async function upsertCourseRows(rows: NewCourse[]): Promise<number> {
           sourceUrl: sql`excluded.source_url`,
           term: sql`excluded.term`,
           contentType: sql`case when ${courses.provider} = 'mitOcw'
-            and ${courses.outlineFetchedAt} is not null and excluded.content_type = 'Video'
-            then ${courses.contentType} else excluded.content_type end`,
+            and ${courses.outlineFetchedAt} is not null and ${courses.contentType} = 'Web'
+            and ${courses.captionShare} = 0 then 'Web' else excluded.content_type end`,
           syncedAt: sql`excluded.synced_at`,
         },
       });

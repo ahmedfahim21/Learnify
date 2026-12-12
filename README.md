@@ -50,7 +50,7 @@ Fill in `.env` (each variable says where to find it), enable Google sign-in in S
 npm run db:migrate
 ```
 
-The migrations add three MIT OpenCourseWare starter courses. To mirror the full course catalogue and prefetch MIT's video outlines, run:
+The migrations seed three MIT OpenCourseWare starter outlines. The sync makes MIT courses discoverable in the catalogue. To mirror the full course catalogue and prefetch MIT's video outlines, run:
 
 ```bash
 pnpm exec tsx scripts/mitOcwSync.ts --dry-run

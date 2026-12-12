@@ -6,14 +6,14 @@ ALTER TABLE "lectures" ADD COLUMN "source_url" text;
 --> statement-breakpoint
 
 -- Seed the verified MIT OpenCourseWare courses. The negative ids are reserved
--- for this provider. Store only metadata and public source links.
+-- for this provider. Keep seeds hidden from older builds until the catalog sync.
 INSERT INTO courses (
   id, provider, title, professor, institute, discipline_id, discipline_name,
   source_url, term, content_type, human_langs, outline_fetched_at, caption_share
 ) VALUES
-  (-3, 'mitOcw', 'Introduction to Computer Science and Programming in Python', 'Dr. Ana Bell, Prof. Eric Grimson, Prof. John Guttag', 'Massachusetts Institute of Technology', 106, 'Computer Science and Engineering', 'https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/', 'Fall 2016', 'Video', ARRAY[]::text[], now(), 1),
-  (-2, 'mitOcw', 'Introduction to Algorithms', 'Prof. Erik Demaine, Dr. Jason Ku, Prof. Justin Solomon', 'Massachusetts Institute of Technology', 106, 'Computer Science and Engineering', 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/', 'Spring 2020', 'Video', ARRAY[]::text[], now(), 1),
-  (-1, 'mitOcw', 'Linear Algebra', 'Prof. Gilbert Strang', 'Massachusetts Institute of Technology', 111, 'Mathematics', 'https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/', 'Spring 2010', 'Video', ARRAY[]::text[], now(), 1);
+  (-3, 'mitOcw', 'Introduction to Computer Science and Programming in Python', 'Dr. Ana Bell, Prof. Eric Grimson, Prof. John Guttag', 'Massachusetts Institute of Technology', 106, 'Computer Science and Engineering', 'https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/', 'Fall 2016', 'Web', ARRAY[]::text[], now(), 1),
+  (-2, 'mitOcw', 'Introduction to Algorithms', 'Prof. Erik Demaine, Dr. Jason Ku, Prof. Justin Solomon', 'Massachusetts Institute of Technology', 106, 'Computer Science and Engineering', 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/', 'Spring 2020', 'Web', ARRAY[]::text[], now(), 1),
+  (-1, 'mitOcw', 'Linear Algebra', 'Prof. Gilbert Strang', 'Massachusetts Institute of Technology', 111, 'Mathematics', 'https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/', 'Spring 2010', 'Web', ARRAY[]::text[], now(), 1);
 --> statement-breakpoint
 WITH outline(course_id, position, title, youtube_id, resource_path, caption_path) AS (VALUES
   (-3, 0, 'Lecture 1: What is Computation?', 'nykOeWgQcHM', 'resources/lecture-1-what-is-computation/', 'a746f6bc380f5e6d807ffff5f56cd877_nykOeWgQcHM.vtt'),
