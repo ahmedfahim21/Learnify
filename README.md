@@ -50,7 +50,17 @@ Fill in `.env` (each variable says where to find it), enable Google sign-in in S
 npm run db:migrate
 ```
 
-The migrations add three MIT OpenCourseWare courses with 67 numbered lectures and English caption links. Open the catalogue and choose MIT OpenCourseWare to find them.
+The migrations add three MIT OpenCourseWare starter courses. To mirror the full course catalogue and prefetch MIT's video outlines, run:
+
+```bash
+pnpm exec tsx scripts/mitOcwSync.ts --dry-run
+pnpm exec tsx --env-file=.env scripts/mitOcwSync.ts
+pnpm exec tsx --env-file=.env scripts/backfillOutlines.ts --provider=mitOcw
+```
+
+The first command validates the upstream feed without a database write. The sync stores both video and text-only courses. Learnify shows video courses in browse and fetches their outlines on first open. The backfill can run in advance and resume where it left off. It imports supported YouTube videos and available timed captions from MIT's published lecture galleries and video resource indexes. The starter courses keep their IDs and existing outlines.
+
+For NPTEL, run `pnpm exec tsx --env-file=.env scripts/nptelSync.ts`. The backfill defaults to NPTEL when no provider is specified.
 
 ```bash
 npm run dev

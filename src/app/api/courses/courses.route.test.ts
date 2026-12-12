@@ -33,6 +33,7 @@ const { GET: listGET } = await import("./route");
 const { COURSE_PAGE_SIZE: PAGE_SIZE } = await import("@/lib/courses/repo");
 const { GET: courseGET } = await import("./[courseId]/route");
 const { NptelFetchError } = await import("@/lib/nptel/client");
+const { MitOcwOutlineError } = await import("@/lib/mitOcw/outline");
 
 const course: Course = {
   id: 106106127,
@@ -289,5 +290,22 @@ describe("GET /api/courses/[courseId]", () => {
   it("lets our own failures surface as errors", async () => {
     mocks.getCourseWithLectures.mockRejectedValue(new Error("db down"));
     await expect(courseGET(new Request("http://x"), ctx("1"))).rejects.toThrow("db down");
+  });
+
+  it("reports MIT outline fetch failures instead of publishing an empty outline", async () => {
+    const error = new MitOcwOutlineError(expectedMitCourse.sourceUrl, new Error("HTTP 503"));
+    mocks.getCourseWithLectures.mockRejectedValue(error);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await courseGET(new Request("http://x"), ctx("-2"));
+      expect(res.status).toBe(502);
+      expect(await res.json()).toEqual({
+        error: "Couldn't load this course from MIT OpenCourseWare right now.",
+        detail: error.message,
+      });
+      expect(spy).toHaveBeenCalledExactlyOnceWith("course -2 outline:", error.message);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

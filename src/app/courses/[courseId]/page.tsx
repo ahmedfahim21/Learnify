@@ -120,6 +120,7 @@ export default function CoursePage() {
       </header>
 
       <div className="wrap space-y-10 pt-10">
+        {lectures.length === 0 && <p className="text-(--color-mist)">No playable lectures are available for this course.</p>}
         {readyLectures > 0 && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-(--color-deep)/[0.07] px-4 py-3 text-(--color-deep)">
             <CheckCircle2 size={16} aria-hidden />

@@ -30,9 +30,8 @@ import type { CourseProvider } from "@/lib/courses/providers";
  * NPTEL uses its own positive ids, and MIT OpenCourseWare uses negative ids
  * assigned by Learnify. Courses with contentType "Web" are kept out of browse.
  *
- * `outlineFetchedAt` is null until someone first opens the course; that's
- * when a NPTEL course's lectures are fetched (lib/courses/repo.ts). MIT
- * OpenCourseWare outlines are imported alongside the course.
+ * `outlineFetchedAt` is null until the video outline is fetched on first open
+ * or by the backfill script (lib/courses/repo.ts).
  * `humanLangs` lists the Learnify language codes NPTEL has human subtitles
  * for, across at least half the course's lectures.
  */
