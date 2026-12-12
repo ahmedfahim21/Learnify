@@ -1,10 +1,8 @@
 # Learnify
 
-**Pause any NPTEL lecture and ask. Answers in your language.**
+Pause a lecture and ask. Answers in your language.
 
-Stuck halfway through one of [NPTEL](https://nptel.ac.in)'s 3,050 free courses from the IITs, IISc and over 100 other institutes? Pause, then say or type your doubt in Hindi, Tamil, Bengali or another Indian language. Learnify answers from what the professor said around that moment, then helps you practise it with quizzes and flashcards from the same lecture.
-
-NPTEL translates some courses itself. Learnify adds what it doesn't have: someone to ask, and something to practise with.
+Watch lectures from [NPTEL](https://nptel.ac.in) and [MIT OpenCourseWare](https://ocw.mit.edu). Pause, then say or type your doubt in Hindi, Tamil, Bengali or another Indian language. Learnify answers from what the professor said around that moment, then helps you practise it with quizzes and flashcards from the same lecture.
 
 ![Landing page](docs/screenshots/landing.png)
 
@@ -32,7 +30,7 @@ NPTEL translates some courses itself. Learnify adds what it doesn't have: someon
   - Sarvam-Translate covers Assamese, Nepali, Konkani, Maithili, Dogri, Sanskrit and Bodo;
   - Saaras v4 turns spoken doubts into text, biased toward the lecture's own terms; Bulbul reads answers aloud.
 - **[OpenUI](https://www.openui.com):** the model writes OpenUI Lang against Learnify's own components (`src/lib/openui`), validated before it's stored.
-- **Lectures:** NPTEL's course data and captions, played in YouTube's embedded player.
+- **Lectures:** NPTEL and MIT OpenCourseWare videos play in YouTube's embedded player. Learnify loads timed captions from the course provider.
 
 ## Run it
 
@@ -51,6 +49,8 @@ Fill in `.env` (each variable says where to find it), enable Google sign-in in S
 ```bash
 npm run db:migrate
 ```
+
+The migrations add three MIT OpenCourseWare courses with 67 numbered lectures and English caption links. Open the catalogue and choose MIT OpenCourseWare to find them.
 
 ```bash
 npm run dev
@@ -74,4 +74,4 @@ The tests cover the API routes, NPTEL decoding, the Sarvam client, translation, 
 
 ## Licence of the content
 
-Lectures are by NPTEL's faculty under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Study material Learnify generates from them is shared under the same licence.
+Lectures are provided by [NPTEL](https://nptel.ac.in) and [MIT OpenCourseWare](https://ocw.mit.edu/pages/privacy-and-terms-of-use/) under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). MIT lectures show faculty credit and a link to the original. Learnify shares study material it adapts from these lectures under the same licence.

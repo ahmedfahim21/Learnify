@@ -27,7 +27,7 @@ const STEPS = [
     numeral: "१",
     numeralLang: "hi",
     title: "Pick a lecture",
-    body: "Any of 3,050 NPTEL courses from over 100 institutes, the IITs and IISc among them, played in YouTube's player as the professor recorded it. Learnify adds to NPTEL; it doesn't replace it.",
+    body: "Choose a course from NPTEL or MIT OpenCourseWare. Watch the original lecture in YouTube's player and practise with material drawn from its transcript.",
   },
   {
     numeral: "২",
@@ -56,11 +56,11 @@ export default function HomePage() {
       <section className="haze">
        <div className="wrap grid items-center gap-12 pt-12 sm:pt-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="space-y-8">
-          <p className="eyebrow text-(--color-signal)">Free · for every NPTEL lecture</p>
+          <p className="eyebrow text-(--color-signal)">Free · NPTEL and MIT OpenCourseWare</p>
           <h1 className="text-[2.6rem] leading-[1.06] tracking-[-0.035em] sm:text-[4rem]">
-            <span className="sr-only">Pause any NPTEL lecture and ask. Answers in your language.</span>
+            <span className="sr-only">Pause a lecture and ask. Answers in your language.</span>
             <span aria-hidden>
-              Pause any NPTEL lecture and ask.
+              Pause a lecture and ask.
               <br />
               Answers in <CyclingLanguage />
             </span>

@@ -56,9 +56,9 @@ const oriya = Noto_Sans_Oriya({ weight: "400", subsets: ["oriya"], variable: "--
 const indic = [devanagari, bengali, tamil, telugu, kannada, malayalam, gujarati, gurmukhi, oriya];
 
 const SITE_NAME = "Learnify";
-const TAGLINE = "Pause any NPTEL lecture and ask";
+const TAGLINE = "Pause a lecture and ask";
 const DESCRIPTION =
-  "Stuck on an NPTEL lecture? Pause and ask, by voice or text, in Hindi, Tamil, Bengali, Telugu and more. The answer comes from what the professor just said. Then practise it with quizzes and flashcards from the same lecture. Free, for courses from the IITs, IISc and over 100 other institutes.";
+  "Pause a lecture from NPTEL or MIT OpenCourseWare and ask, by voice or text, in Hindi, Tamil, Bengali, Telugu and more. Then practise with quizzes and flashcards drawn from the same lecture.";
 
 /** Absolute URLs for OG tags need an origin. Set NEXT_PUBLIC_SITE_URL in the
  *  deployed environment; locally the dev origin is the honest answer. */
@@ -78,6 +78,7 @@ export const metadata: Metadata = {
     "NPTEL",
     "NPTEL lectures",
     "NPTEL doubts",
+    "MIT OpenCourseWare",
     "ask doubts in Hindi",
     "IIT lectures",
     "learn in Tamil",
