@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { courseTitle, disciplineColour, InstituteBadge, SubjectIcon } from "@/components/courses/CourseCard";
 import { useSession } from "@/lib/authClient";
 import type { CourseDto, LectureDto } from "@/lib/courses/repo";
+import { PROVIDER_NAME } from "@/lib/courses/providers";
 import { LANGUAGES, type Lang } from "@/lib/languages";
 
 /** A course's lectures, grouped by week. Reads /api/courses/[courseId]. */
@@ -59,8 +60,9 @@ export default function CoursePage() {
   if (!data) return <CourseSkeleton />;
 
   const { course, lectures } = data;
+  const provider = PROVIDER_NAME[course.provider];
   const colour = disciplineColour(course.disciplineId);
-  // Within each unit, lectures that can be studied come first, in NPTEL's order; video-only ones follow.
+  // Within each unit, keep studyable lectures first and preserve outline order.
   const units = [...Map.groupBy(lectures, (l) => l.unitName)].map(
     ([unit, ls]) => [unit, [...ls.filter((l) => l.studyable), ...ls.filter((l) => !l.studyable)]] as const,
   );
@@ -88,14 +90,21 @@ export default function CoursePage() {
                 <InstituteBadge institute={course.institute} colour={colour} size={48} />
                 <span className="leading-tight">
                   <span className="block">{professors.join(", ")}</span>
-                  <span className="block text-sm text-(--color-mist)">{course.institute} · NPTEL</span>
+                  <span className="block text-sm text-(--color-mist)">
+                    {course.sourceUrl ? (
+                      <a href={course.sourceUrl} target="_blank" rel="noreferrer" className="link">{provider}</a>
+                    ) : (
+                      `${course.institute} · ${provider}`
+                    )}
+                    {course.term && ` · ${course.term}`}
+                  </span>
                 </span>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-4">
               <span className="font-mono text-sm text-(--color-mist)">
                 {lectures.length} lectures · {units.length} {units.length === 1 ? "unit" : "units"}
-                {videoOnly > 0 && ` · ${videoOnly} without NPTEL captions`}
+                {videoOnly > 0 && ` · ${videoOnly} without ${provider} captions`}
               </span>
               {first && (
                 <Link
@@ -111,6 +120,7 @@ export default function CoursePage() {
       </header>
 
       <div className="wrap space-y-10 pt-10">
+        {lectures.length === 0 && <p className="text-(--color-mist)">No playable lectures are available for this course.</p>}
         {readyLectures > 0 && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-(--color-deep)/[0.07] px-4 py-3 text-(--color-deep)">
             <CheckCircle2 size={16} aria-hidden />
@@ -130,7 +140,7 @@ export default function CoursePage() {
             <ol className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
               {unitLectures.map((l) => (
                 <li key={l.id}>
-                  <LectureRow lecture={l} best={best[l.id]} />
+                  <LectureRow lecture={l} provider={provider} best={best[l.id]} />
                 </li>
               ))}
             </ol>
@@ -141,7 +151,7 @@ export default function CoursePage() {
   );
 }
 
-function LectureRow({ lecture, best }: { lecture: LectureDto; best?: { score: number; total: number } }) {
+function LectureRow({ lecture, provider, best }: { lecture: LectureDto; provider: string; best?: { score: number; total: number } }) {
   const thumb = (
     <span className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-xl bg-(--color-raised) sm:w-36">
       {lecture.youtubeId ? (
@@ -168,17 +178,19 @@ function LectureRow({ lecture, best }: { lecture: LectureDto; best?: { score: nu
   );
   const body = (
     <span className="min-w-0 flex-1 space-y-1">
-      <span className="block font-mono text-xs text-(--color-faint)">Lecture {lecture.position + 1}</span>
+      {lecture.nptelLessonId !== null && (
+        <span className="block font-mono text-xs text-(--color-faint)">Lecture {lecture.position + 1}</span>
+      )}
       <span className="line-clamp-2 block leading-snug">{lecture.title}</span>
       {best && (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-(--color-deep)/[0.09] px-2.5 py-0.5 text-sm text-(--color-deep)">
           <Trophy size={13} aria-hidden /> Your best: {best.score}/{best.total}
         </span>
       )}
-      {!lecture.youtubeId && <span className="block text-sm text-(--color-faint)">No video on NPTEL</span>}
+      {!lecture.youtubeId && <span className="block text-sm text-(--color-faint)">No video from {provider}</span>}
       {lecture.youtubeId && !lecture.studyable && (
         <span className="flex items-center gap-1.5 text-sm text-(--color-faint)">
-          <CaptionsOff size={13} aria-hidden /> No NPTEL captions: YouTube&apos;s are tried when you open it
+          <CaptionsOff size={13} aria-hidden /> No {provider} captions. Learnify tries YouTube captions when you open it.
         </span>
       )}
       {(lecture.ready.notes.length > 0 || lecture.ready.quiz.length > 0) && (
@@ -237,7 +249,7 @@ function CourseSkeleton() {
         </div>
       </div>
       <div className="wrap space-y-4 pt-10">
-        <p className="text-(--color-mist)">Fetching lectures from NPTEL…</p>
+        <p className="text-(--color-mist)">Loading lectures…</p>
         <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="h-24 animate-pulse rounded-2xl bg-(--color-raised)" />

@@ -6,6 +6,7 @@ import { instituteLogo } from "@/lib/courses/institutes";
 
 import { subjectIcon } from "./subjects";
 import type { CourseDto } from "@/lib/courses/repo";
+import { PROVIDER_NAME } from "@/lib/courses/providers";
 
 /**
  * A course in a list: its subject (colour-coded), title, and who teaches it
@@ -78,7 +79,7 @@ export const courseTitle = (title: string) => title.replace(/^NOC:\s*/, "");
 
 export function CourseCard({ course }: { course: CourseDto }) {
   const colour = disciplineColour(course.disciplineId);
-  // Under half its lectures have NPTEL captions. Learnify tries YouTube's when one is opened, so it's only lightly faded.
+  const provider = PROVIDER_NAME[course.provider];
   const videoOnly = coverageTier(course.captionShare) === 2;
   return (
     <Link
@@ -97,14 +98,14 @@ export function CourseCard({ course }: { course: CourseDto }) {
       <span className="line-clamp-3 text-lg leading-snug group-hover:text-(--color-signal)">{courseTitle(course.title)}</span>
       {videoOnly && (
         <span className="flex items-center gap-1.5 text-sm text-(--color-faint)">
-          <CaptionsOff size={13} aria-hidden /> Few NPTEL captions: YouTube&apos;s are tried when you open a lecture
+          <CaptionsOff size={13} aria-hidden /> Few {provider} captions. Learnify tries YouTube captions when you open a lecture.
         </span>
       )}
       <span className="mt-auto flex items-center gap-2.5 pt-1">
         <InstituteBadge institute={course.institute} colour={colour} size={36} />
         <span className="min-w-0 text-sm leading-tight">
           <span className="block truncate">{course.professor}</span>
-          <span className="block truncate text-(--color-mist)">{course.institute}</span>
+          <span className="block truncate text-(--color-mist)">{course.provider === "mitOcw" ? provider : course.institute}</span>
         </span>
       </span>
     </Link>

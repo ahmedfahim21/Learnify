@@ -5,6 +5,7 @@ import { type PublicPack, publicPack } from "@/lib/study/grading";
 import { dbPackDeps } from "@/lib/study/store";
 import type { Segment } from "@/lib/transcripts/merge";
 import { dbDeps as transcriptDeps } from "@/lib/transcripts/store";
+import type { Transcript } from "@/db/schema";
 
 /**
  * What the lecture player reads: the lecture, its subtitles in English and
@@ -24,7 +25,7 @@ export function parseLectureRequest(lectureId: string, langParam: string | null)
 
 export interface TrackDto {
   lang: Lang;
-  source: "nptel" | "youtube" | "sarvam";
+  source: Transcript["source"];
   durationSec: number;
   segments: Segment[];
 }
@@ -38,6 +39,12 @@ export interface LectureView {
     title: string;
     youtubeId: string | null;
   };
+  attribution: {
+    courseTitle: string;
+    professor: string;
+    term: string | null;
+    sourceUrl: string;
+  } | null;
   status: LectureStatus;
   /** The English transcript: grounding for generated screens and the clock's length. Not shown as subtitles. */
   subtitles: { en: TrackDto | null };
@@ -69,6 +76,14 @@ export async function getLectureView(lectureId: string, lang: Lang): Promise<Lec
       title: lecture.title,
       youtubeId: lecture.youtubeId,
     },
+    attribution: lecture.course.provider === "mitOcw" && lecture.sourceUrl
+      ? {
+          courseTitle: lecture.course.title,
+          professor: lecture.course.professor,
+          term: lecture.course.term,
+          sourceUrl: lecture.sourceUrl,
+        }
+      : null,
     status,
     subtitles: { en: track(en) },
     pack: packRow

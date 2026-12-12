@@ -1,15 +1,17 @@
 "use client";
 
 import { ChevronDown, GraduationCap, Loader2, Search, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CourseCard, CourseCardSkeleton, disciplineColour } from "@/components/courses/CourseCard";
 import { subjectIcon } from "@/components/courses/subjects";
 import type { CourseDto, Discipline } from "@/lib/courses/repo";
+import { COURSE_PROVIDERS, PROVIDER_NAME, type CourseProvider } from "@/lib/courses/providers";
 
-/** Browse NPTEL video courses. Reads /api/courses; search is debounced. */
+/** Browse video courses. Reads /api/courses; search is debounced. */
 export default function CoursesPage() {
   const [q, setQ] = useState("");
+  const [provider, setProvider] = useState<CourseProvider | "">("");
   const [discipline, setDiscipline] = useState<number | null>(null);
   const [disciplines, setDisciplines] = useState<Discipline[] | null>(null);
   const [courses, setCourses] = useState<CourseDto[] | null>(null);
@@ -17,70 +19,89 @@ export default function CoursesPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const request = useRef<AbortController | null>(null);
 
-  async function load(cursor?: string) {
+  async function load(signal: AbortSignal, cursor?: string) {
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
+    if (provider) params.set("provider", provider);
     if (discipline !== null) params.set("discipline", String(discipline));
     if (cursor) params.set("cursor", cursor);
-    const res = await fetch(`/api/courses?${params}`);
+    const res = await fetch(`/api/courses?${params}`, { signal });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error ?? `GET /api/courses → HTTP ${res.status}`);
     return body as { courses: CourseDto[]; nextCursor: string | null; disciplines?: Discipline[] };
   }
 
   useEffect(() => {
+    const controller = new AbortController();
+    request.current = controller;
+    setCourses(null);
+    setError(null);
+    setLoadingMore(false);
     const t = setTimeout(() => {
-      setCourses(null);
-      setError(null);
-      load().then(
+      load(controller.signal).then(
         (page) => {
+          if (controller.signal.aborted) return;
           setCourses(page.courses);
           setNextCursor(page.nextCursor);
-          if (page.disciplines) setDisciplines((d) => d ?? page.disciplines!);
+          if (page.disciplines) setDisciplines(page.disciplines);
         },
         (err: Error) => {
+          if (controller.signal.aborted) return;
           console.error("loading courses failed:", err);
           setError(err.message);
         },
       );
     }, 250);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the query, filter or a retry changes
-  }, [q, discipline, attempt]);
+  }, [q, discipline, provider, attempt]);
 
   function loadMore() {
-    if (!nextCursor || !courses) return;
+    const signal = request.current?.signal;
+    if (!nextCursor || !courses || !signal || signal.aborted) return;
     setLoadingMore(true);
-    load(nextCursor)
+    load(signal, nextCursor)
       .then(
         (page) => {
+          if (signal.aborted) return;
           setCourses([...courses, ...page.courses]);
           setNextCursor(page.nextCursor);
         },
         (err: Error) => {
+          if (signal.aborted) return;
           console.error("loading more courses failed:", err);
           setError(err.message);
         },
       )
-      .finally(() => setLoadingMore(false));
+      .finally(() => {
+        if (!signal.aborted) setLoadingMore(false);
+      });
   }
 
   const total = disciplines?.reduce((n, d) => n + d.courses, 0);
-  const filtered = q.trim() !== "" || discipline !== null;
+  const filtered = q.trim() !== "" || discipline !== null || provider !== "";
+  const changeProvider = (next: CourseProvider | "") => {
+    if (next !== provider) setDisciplines(null);
+    setProvider(next);
+    setDiscipline(null);
+  };
   const clear = () => {
     setQ("");
-    setDiscipline(null);
+    changeProvider("");
   };
 
   return (
     <main className="pb-12">
       <div className="haze">
       <div className="wrap space-y-3 pt-12 pb-8">
-        <p className="eyebrow text-(--color-signal)">NPTEL catalogue</p>
         <h1 className="text-4xl tracking-[-0.035em] sm:text-6xl">Pick a course</h1>
         <p className="text-lg text-(--color-mist)">
-          {total ? `${total.toLocaleString("en-IN")} NPTEL video courses` : "NPTEL video courses"} from over 100 Indian institutes, the IITs and IISc among them.
+          {total ? `${total.toLocaleString("en-IN")} video courses` : "Video courses"} from {provider ? PROVIDER_NAME[provider] : "NPTEL and MIT OpenCourseWare"}.
         </p>
       </div>
       </div>
@@ -109,7 +130,23 @@ export default function CoursesPage() {
               </button>
             )}
           </label>
-          <SubjectFilter disciplines={disciplines} total={total ?? 0} value={discipline} onChange={setDiscipline} />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative inline-flex items-center">
+              <span className="sr-only">Course provider</span>
+              <select
+                value={provider}
+                onChange={(e) => changeProvider(e.target.value as CourseProvider | "")}
+                className="min-h-10 appearance-none rounded-full border border-(--color-line) bg-(--color-node) pr-9 pl-4 text-sm"
+              >
+                <option value="">All providers</option>
+                {COURSE_PROVIDERS.map((source) => (
+                  <option key={source} value={source}>{PROVIDER_NAME[source]}</option>
+                ))}
+              </select>
+              <ChevronDown size={14} aria-hidden className="pointer-events-none absolute right-3" />
+            </label>
+            <SubjectFilter disciplines={disciplines} total={total ?? 0} value={discipline} onChange={setDiscipline} />
+          </div>
         </div>
       </div>
 

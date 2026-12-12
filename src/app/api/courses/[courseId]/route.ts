@@ -1,4 +1,6 @@
 import { getCourseWithLectures, NOT_READY, studyReadiness, toCourseDto, toLectureDto } from "@/lib/courses/repo";
+import { parseCourseId, PROVIDER_NAME } from "@/lib/courses/providers";
+import { MitOcwOutlineError } from "@/lib/mitOcw/outline";
 import { NptelFetchError } from "@/lib/nptel/client";
 import { NptelFormatError } from "@/lib/nptel/decode";
 
@@ -7,13 +9,12 @@ export const runtime = "nodejs";
 type RouteContext = { params: Promise<{ courseId: string }> };
 
 /**
- * A course and its lectures. The first request for a course fetches its
- * outline from NPTEL; later ones read Postgres. Public, like the catalogue.
+ * A public course and its lectures, with uncached outlines fetched on first open.
  */
 export async function GET(_request: Request, context: RouteContext): Promise<Response> {
   const { courseId: raw } = await context.params;
-  const courseId = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(courseId)) {
+  const courseId = parseCourseId(raw);
+  if (courseId === null) {
     return Response.json({ error: "Course id must be a number." }, { status: 400 });
   }
 
@@ -26,10 +27,11 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
       lectures: result.lectures.map((l) => toLectureDto(l, ready.get(l.id) ?? NOT_READY)),
     });
   } catch (err) {
-    // NPTEL being down or changing its format isn't our 500: say whose it is.
-    if (err instanceof NptelFetchError || err instanceof NptelFormatError) {
+    const provider = err instanceof MitOcwOutlineError ? "mitOcw" :
+      err instanceof NptelFetchError || err instanceof NptelFormatError ? "nptel" : null;
+    if (provider && err instanceof Error) {
       console.error(`course ${courseId} outline:`, err.message);
-      return Response.json({ error: "Couldn't load this course from NPTEL right now.", detail: err.message }, { status: 502 });
+      return Response.json({ error: `Couldn't load this course from ${PROVIDER_NAME[provider]} right now.`, detail: err.message }, { status: 502 });
     }
     throw err;
   }

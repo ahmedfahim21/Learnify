@@ -84,7 +84,7 @@ function check<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
 const courseListSchema = z.object({
   courses: z.array(
     z.object({
-      id: z.number().int(),
+      id: z.number().int().positive(),
       title: z.string(),
       professor: z.string(),
       instituteName: z.string(),

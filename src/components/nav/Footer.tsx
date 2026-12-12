@@ -10,10 +10,7 @@ const BUILT_WITH: { brand: Brand; what: string }[] = [
 ];
 
 /**
- * The footer. NPTEL lectures are CC BY-NC-SA, so attribution and the licence
- * that derived material (notes, quizzes, study packs) carries live here on
- * every page, not just on the lecture view. Sarvam writes and speaks
- * everything in Indian languages; OpenUI renders the generated study screens.
+ * Site-wide credit and licence for lectures and the study material made here.
  */
 export function Footer() {
   return (
@@ -26,7 +23,11 @@ export function Footer() {
             <a href="https://nptel.ac.in" target="_blank" rel="noreferrer" className="link">
               NPTEL
             </a>
-            , by faculty at the IITs, IISc and over 100 other institutes, shown in YouTube&apos;s player and used under{" "}
+            {" "}and{" "}
+            <a href="https://ocw.mit.edu" target="_blank" rel="noreferrer" className="link">
+              MIT OpenCourseWare
+            </a>
+            . We use these lectures under{" "}
             <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer" className="link">
               CC BY-NC-SA 4.0
             </a>

@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { StudyPack } from "@/lib/study/pack";
+import type { CourseProvider } from "@/lib/courses/providers";
 
 /**
  * Schema for Learnify on Supabase Postgres.
@@ -26,12 +27,11 @@ import type { StudyPack } from "@/lib/study/pack";
  */
 
 /**
- * The NPTEL course bank, mirrored from nptel.ac.in/courses/__data.json by
- * scripts/nptelSync.ts. `id` is NPTEL's own course id. Courses with
- * contentType "Web" have no lectures to play and are kept out of browse.
+ * NPTEL uses its own positive ids, and MIT OpenCourseWare uses negative ids
+ * assigned by Learnify. Courses with contentType "Web" are kept out of browse.
  *
- * `outlineFetchedAt` is null until someone first opens the course; that's
- * when its lectures are fetched and stored (lib/courses/repo.ts).
+ * `outlineFetchedAt` is null until the video outline is fetched on first open
+ * or by the backfill script (lib/courses/repo.ts).
  * `humanLangs` lists the Learnify language codes NPTEL has human subtitles
  * for, across at least half the course's lectures.
  */
@@ -39,6 +39,9 @@ export const courses = pgTable(
   "courses",
   {
     id: integer("id").primaryKey(),
+    provider: text("provider").$type<CourseProvider>().notNull().default("nptel"),
+    sourceUrl: text("source_url"),
+    term: text("term"),
     title: text("title").notNull(),
     professor: text("professor").notNull(),
     institute: text("institute").notNull(),
@@ -50,7 +53,7 @@ export const courses = pgTable(
     /** Place on the landing page's featured shelf (1 = first); null if not featured. Set by scripts/warmFeatured.ts. */
     featuredRank: integer("featured_rank"),
     /**
-     * Share of its lectures with a video and NPTEL English captions (0–1): the
+     * Share of its lectures with a video and provider English captions (0–1): the
      * ones Learnify can build study material from. Null until the outline is fetched.
      */
     captionShare: real("caption_share"),
@@ -60,10 +63,8 @@ export const courses = pgTable(
 );
 
 /**
- * One NPTEL lesson. `vttRefs` maps NPTEL's language names ("English",
- * "Tamil", …) to the caption file reference — a Drive id or a SWAYAM gs://
- * path — for every track that exists. `youtubeId` is null for the rare lesson
- * NPTEL lists without a video; those aren't playable.
+ * A lecture and its provider's caption references, keyed by language name.
+ * NPTEL uses a Drive id or SWAYAM gs:// path. MIT OpenCourseWare uses a VTT URL.
  */
 export const lectures = pgTable(
   "lectures",
@@ -72,13 +73,14 @@ export const lectures = pgTable(
     courseId: integer("course_id")
       .notNull()
       .references(() => courses.id, { onDelete: "cascade" }),
-    /** 0-based place in NPTEL's outline: the key and the order. */
+    /** 0-based place in the course outline: the key and the order. */
     position: integer("position").notNull(),
     /**
      * NPTEL's lesson id. Usually a course-wide ordinal, but not unique: Basic
      * Calculus (111106146) restarts at 1 for an appended "Live Session" unit.
      */
-    nptelLessonId: integer("nptel_lesson_id").notNull(),
+    nptelLessonId: integer("nptel_lesson_id"),
+    sourceUrl: text("source_url"),
     unitName: text("unit_name").notNull(),
     title: text("title").notNull(),
     youtubeId: text("youtube_id"),
@@ -140,11 +142,8 @@ export type GenerationUsage = typeof generationUsage.$inferSelect;
  * A row exists only once the track is complete; in-progress and failed work
  * is tracked by the job that builds it, not here.
  *
- * `source` says where the words came from: `nptel` (NPTEL's own caption file,
- * human-made for Indic languages), `youtube` (the video's caption track, when
- * NPTEL's file is missing), or `sarvam` (machine-translated from English;
- * `model` names the translator). Translated segments keep the English
- * segments' `i` and timestamps.
+ * `source` identifies the caption provider, the YouTube track used as a fallback,
+ * or Sarvam for machine translation. Translations keep the English timestamps.
  */
 export const transcripts = pgTable(
   "transcripts",
@@ -154,7 +153,7 @@ export const transcripts = pgTable(
       .notNull()
       .references(() => lectures.id, { onDelete: "cascade" }),
     lang: text("lang").notNull(),
-    source: text("source").$type<"nptel" | "youtube" | "sarvam">().notNull(),
+    source: text("source").$type<CourseProvider | "youtube" | "sarvam">().notNull(),
     segments: jsonb("segments").$type<{ i: number; startSec: number; endSec: number; text: string }[]>().notNull(),
     durationSec: real("duration_sec").notNull(),
     model: text("model"),
