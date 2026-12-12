@@ -7,6 +7,8 @@ import { instituteLogo, LOGO_FILES } from "./institutes";
 
 describe("instituteLogo", () => {
   it.each([
+    ["Massachusetts Institute of Technology", "/institutes/mit.png"],
+    ["MIT", "/institutes/mit.png"],
     ["IIT Kharagpur", "/institutes/iit-kharagpur.png"],
     ["IISc Bangalore", "/institutes/iisc.png"],
     ["IIT (BHU) Varanasi", "/institutes/iit-bhu.png"],
@@ -33,6 +35,7 @@ describe("instituteLogo", () => {
   it("returns null for an institute without a logo", () => {
     expect(instituteLogo("IIT Patna")).toBeNull();
     expect(instituteLogo("Multi-Institute")).toBeNull();
+    expect(instituteLogo("MIT Manipal")).toBeNull();
   });
 
   it("points only at files that exist", () => {

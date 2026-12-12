@@ -3,6 +3,7 @@ import { z } from "zod";
 import { COURSE_PAGE_SIZE, decodeCursor, lectureCounts, listCourses, listDisciplines, listFeatured, toCourseDto } from "@/lib/courses/repo";
 import type { Course } from "@/db/schema";
 import { COURSE_PROVIDERS } from "@/lib/courses/providers";
+import { listFeaturedMitLectures } from "@/lib/lectures/featured";
 
 export const runtime = "nodejs";
 
@@ -12,6 +13,7 @@ const query = z.object({
   q: z.string().trim().max(100).optional(),
   cursor: z.string().transform((raw, ctx) => decodeCursor(raw) ?? (ctx.addIssue({ code: "custom", message: "Invalid cursor" }), z.NEVER)).optional(),
   featured: z.enum(["1"]).optional(),
+  include: z.enum(["mitLectures"]).optional(),
 });
 
 /**
@@ -24,10 +26,14 @@ export async function GET(request: Request): Promise<Response> {
   if (!parsed.success) {
     return Response.json({ error: "Invalid query", issues: parsed.error.issues }, { status: 400 });
   }
-  const { discipline, provider, q, cursor, featured } = parsed.data;
+  const { discipline, provider, q, cursor, featured, include } = parsed.data;
   if (featured) {
+    const [featuredCourses, mitLectures] = await Promise.all([
+      listFeatured(),
+      include === "mitLectures" ? listFeaturedMitLectures() : null,
+    ]);
     return Response.json(
-      { courses: await withCounts(await listFeatured()) },
+      { courses: await withCounts(featuredCourses), ...(mitLectures !== null ? { mitLectures } : {}) },
       { headers: { "cache-control": "public, s-maxage=600, stale-while-revalidate=86400" } },
     );
   }

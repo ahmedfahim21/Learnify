@@ -30,12 +30,12 @@ const SIGNAL = "#2e3f8f";
 
 
 const font = (file: string) => readFile(join(process.cwd(), "src/app/_fonts", file));
-const logo = async (file: string) =>
-  `data:image/png;base64,${(await readFile(join(process.cwd(), "public/brands", file))).toString("base64")}`;
+const logo = async (file: string, type: string) =>
+  `data:image/${type};base64,${(await readFile(join(process.cwd(), "public/brands", file))).toString("base64")}`;
 
 export default async function OpengraphImage() {
   const [sans, mono, nptel, mitOcw] = await Promise.all([
-    font("plex-sans-400.ttf"), font("plex-mono-400.ttf"), logo("nptel.png"), logo("mit-ocw.png"),
+    font("plex-sans-400.ttf"), font("plex-mono-400.ttf"), logo("nptel.png", "png"), logo("mit-ocw.svg", "svg+xml"),
   ]);
 
   return new ImageResponse(
@@ -60,9 +60,9 @@ export default async function OpengraphImage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", fontFamily: "Plex Mono", fontSize: 18, color: MIST }}>Lectures from</div>
             <div style={{ display: "flex", alignItems: "center", gap: 26 }}>
-              <img src={nptel} width={124} height={26} alt="NPTEL" />
+              <img src={nptel} width={138} height={29} alt="NPTEL" />
               <div style={{ width: 1, height: 26, background: "#c7d3ce" }} />
-              <img src={mitOcw} width={213} height={84} alt="MIT OpenCourseWare" style={{ borderRadius: 8 }} />
+              <img src={mitOcw} width={139} height={23} alt="MIT OpenCourseWare" />
             </div>
           </div>
         </div>

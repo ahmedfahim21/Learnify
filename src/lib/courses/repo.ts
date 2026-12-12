@@ -8,7 +8,7 @@ import { fetchCourseOutline } from "@/lib/nptel/client";
 import type { NptelCourseList, NptelLesson } from "@/lib/nptel/decode";
 import { STUDY_PROMPT_VERSION } from "@/lib/study/generate";
 
-import { type CoverageTier, coverageTier, STUDYABLE_SHARE, VIDEO_ONLY_SHARE } from "./coverage";
+import { type CatalogueTier, catalogueTier, STUDYABLE_SHARE, VIDEO_ONLY_SHARE } from "./coverage";
 import { parseCourseId, type CourseProvider } from "./providers";
 
 /**
@@ -259,7 +259,7 @@ export interface ListCoursesQuery {
 }
 
 export interface CourseCursor {
-  tier: CoverageTier;
+  tier: CatalogueTier;
   id: number;
 }
 
@@ -268,21 +268,26 @@ export interface CoursePage {
   nextCursor: string | null;
 }
 
-const tierSql = sql<number>`(case when ${courses.captionShare} >= ${STUDYABLE_SHARE} then 0 when ${courses.captionShare} < ${VIDEO_ONLY_SHARE} then 2 else 1 end)`;
+const tierSql = sql<number>`(case
+  when ${courses.captionShare} >= 1 then 0
+  when ${courses.captionShare} >= ${STUDYABLE_SHARE} then 1
+  when ${courses.captionShare} < ${VIDEO_ONLY_SHARE} then 3
+  else 2 end)`;
+const shuffleSql = sql<string>`md5(${courses.id}::text)`;
 
 /** The opaque page cursor, "tier.id", and back; null for anything else. */
 export const encodeCursor = (c: CourseCursor) => `${c.tier}.${c.id}`;
 export function decodeCursor(raw: string): CourseCursor | null {
-  const m = /^([012])\.(-?\d{1,12})$/.exec(raw);
+  const m = /^([0123])\.(-?\d{1,12})$/.exec(raw);
   if (!m) return null;
   const id = parseCourseId(m[2]);
-  return id === null ? null : { tier: Number(m[1]) as CoverageTier, id };
+  return id === null ? null : { tier: Number(m[1]) as CatalogueTier, id };
 }
 
 /**
  * Browse video courses, optionally by discipline and a search over title,
- * professor and institute. Courses that can mostly be studied come first,
- * mostly-video-only ones last. Within a tier, sort by course id.
+ * professor and institute. Complete captions come first. Both providers
+ * share a stable shuffle within each tier, so a cursor resumes the same order.
  */
 export async function listCourses({ disciplineId, provider, q, cursor, limit }: ListCoursesQuery): Promise<CoursePage> {
   const term = q?.trim();
@@ -295,7 +300,8 @@ export async function listCourses({ disciplineId, provider, q, cursor, limit }: 
         eq(courses.contentType, "Video"),
         provider === undefined ? undefined : eq(courses.provider, provider),
         disciplineId === undefined ? undefined : eq(courses.disciplineId, disciplineId),
-        cursor === undefined ? undefined : sql`(${tierSql}, ${courses.id}) > (${cursor.tier}, ${cursor.id})`,
+        cursor === undefined ? undefined : sql`(${tierSql}, ${shuffleSql}, ${courses.id})
+          > (${cursor.tier}, md5(${cursor.id}::integer::text), ${cursor.id})`,
         pattern
           ? or(
               ilike(courses.title, pattern),
@@ -305,11 +311,11 @@ export async function listCourses({ disciplineId, provider, q, cursor, limit }: 
           : undefined,
       ),
     )
-    .orderBy(tierSql, asc(courses.id))
+    .orderBy(tierSql, shuffleSql, asc(courses.id))
     .limit(limit + 1);
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
-  return { courses: page, nextCursor: rows.length > limit ? encodeCursor({ tier: coverageTier(last.captionShare), id: last.id }) : null };
+  return { courses: page, nextCursor: rows.length > limit ? encodeCursor({ tier: catalogueTier(last.captionShare), id: last.id }) : null };
 }
 
 // --- Context for lists ------------------------------------------------------

@@ -1,11 +1,12 @@
 /**
- * The landing page's strip of institutes whose NPTEL lectures are here,
- * biggest contributors first. Logos from /public/institutes (see
+ * The landing page's strip of institutes whose lectures are here.
+ * Logos from /public/institutes (see
  * lib/courses/institutes.ts). It scrolls on its own, pauses on hover, and
  * holds still for anyone who prefers reduced motion.
  */
 
 const INSTITUTES: [file: string, name: string][] = [
+  ["mit", "Massachusetts Institute of Technology"],
   ["iit-kharagpur", "IIT Kharagpur"],
   ["iit-madras", "IIT Madras"],
   ["iit-kanpur", "IIT Kanpur"],
@@ -68,7 +69,7 @@ export function InstituteMarquee() {
     <section aria-labelledby="institutes-heading" className="space-y-5">
       <div className="wrap text-center">
         <h2 id="institutes-heading" className="eyebrow">
-          Lectures from the IITs, IISc and 100+ institutes
+          Lectures from MIT, the IITs, IISc and 100+ institutes
         </h2>
       </div>
       <div className="marquee group relative overflow-hidden">

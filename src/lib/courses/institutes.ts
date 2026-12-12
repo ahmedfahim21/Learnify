@@ -1,12 +1,12 @@
 /**
- * Institute logos, served from /public/institutes as 128px PNGs. They came
- * from each institute's Wikipedia article (thumbnails, so never a raw SVG
- * served from our origin). NPTEL spells institutes inconsistently ("IIT(BHU)
+ * Institute logos, served from /public/institutes as 128px PNGs. The MIT mark
+ * comes from MIT's homepage. NPTEL spells institutes inconsistently ("IIT(BHU)
  * Varanasi", "IIT (BHU) Varanasi", "IIT Bhubaneshwar"), so names are matched
  * on a normalised prefix. An institute without a logo gets its monogram.
  */
 
 const PREFIXES: [string, string][] = [
+  ["massachusettsinstituteoftechnology", "mit"],
   ["iitkharagpur", "iit-kharagpur"],
   ["iitmadras", "iit-madras"],
   ["iitkanpur", "iit-kanpur"],
@@ -63,6 +63,7 @@ const normalise = (name: string) => name.toLowerCase().replace(/[^a-z]/g, "");
 /** The path to an institute's logo, or null when there isn't one. */
 export function instituteLogo(institute: string): string | null {
   const n = normalise(institute);
+  if (n === "mit") return "/institutes/mit.png";
   const hit = PREFIXES.find(([prefix]) => n.startsWith(prefix));
   return hit ? `/institutes/${hit[1]}.png` : null;
 }

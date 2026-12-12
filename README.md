@@ -4,15 +4,15 @@ Pause a lecture and ask. Answers in your language.
 
 Watch lectures from [NPTEL](https://nptel.ac.in) and [MIT OpenCourseWare](https://ocw.mit.edu). Pause, then say or type your doubt in Hindi, Tamil, Bengali or another Indian language. Learnify answers from what the professor said around that moment, then helps you practise it with quizzes and flashcards from the same lecture.
 
-![Landing page](docs/screenshots/landing.png)
+![Learnify homepage with featured MIT OpenCourseWare lectures](docs/screenshots/landing.png)
 
 | Quiz, in Bengali | Notes, in Tamil |
 | --- | --- |
-| ![A quiz question answered](docs/screenshots/quiz.png) | ![Notes with a flip card](docs/screenshots/notes.png) |
-| **Four-tap setup** | **3,050 courses** |
-| ![Choosing a language](docs/screenshots/setup.png) | ![Course catalogue](docs/screenshots/courses.png) |
+| ![Bengali practice quiz](docs/screenshots/quiz.png) | ![Tamil notes with a flip card](docs/screenshots/notes.png) |
+| Learning setup | Mixed course catalogue |
+| ![Choosing a study language](docs/screenshots/setup.png) | ![NPTEL and MIT OpenCourseWare courses in the catalogue](docs/screenshots/courses.png) |
 
-<img src="docs/screenshots/phone.png" alt="The lecture on a phone" width="260" align="right">
+<img src="docs/screenshots/phone.png" alt="MIT Introduction to Algorithms course outline on a phone" width="260" align="right">
 
 ## What it does
 
@@ -50,17 +50,13 @@ Fill in `.env` (each variable says where to find it), enable Google sign-in in S
 npm run db:migrate
 ```
 
-The migrations seed three MIT OpenCourseWare starter outlines. The sync makes MIT courses discoverable in the catalogue. To mirror the full course catalogue and prefetch MIT's video outlines, run:
+Import the MIT OpenCourseWare catalogue. Video outlines load on first open.
 
 ```bash
-pnpm exec tsx scripts/mitOcwSync.ts --dry-run
 pnpm exec tsx --env-file=.env scripts/mitOcwSync.ts
-pnpm exec tsx --env-file=.env scripts/backfillOutlines.ts --provider=mitOcw
 ```
 
-The first command validates the upstream feed without a database write. The sync stores both video and text-only courses. Learnify shows video courses in browse and fetches their outlines on first open. The backfill can run in advance and resume where it left off. It imports supported YouTube videos and available timed captions from MIT's published lecture galleries and video resource indexes. The starter courses keep their IDs and existing outlines.
-
-For NPTEL, run `pnpm exec tsx --env-file=.env scripts/nptelSync.ts`. The backfill defaults to NPTEL when no provider is specified.
+For NPTEL, run `pnpm exec tsx --env-file=.env scripts/nptelSync.ts`.
 
 ```bash
 npm run dev
