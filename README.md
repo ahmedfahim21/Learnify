@@ -10,7 +10,7 @@ Watch lectures from [NPTEL](https://nptel.ac.in) and [MIT OpenCourseWare](https:
 | --- | --- |
 | ![Bengali practice quiz](docs/screenshots/quiz.png) | ![Tamil notes with a flip card](docs/screenshots/notes.png) |
 | Learning setup | Mixed course catalogue |
-| ![Choosing a study language](docs/screenshots/setup.png) | ![NPTEL and MIT OpenCourseWare courses in the catalogue](docs/screenshots/courses.png) |
+| ![Choosing a study language](docs/screenshots/setup.png) | ![Course cards labelled NPTEL and MIT OpenCourseWare](docs/screenshots/mixed-catalogue.png) |
 
 <img src="docs/screenshots/phone.png" alt="MIT Introduction to Algorithms course outline on a phone" width="260" align="right">
 
