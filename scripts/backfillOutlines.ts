@@ -30,7 +30,7 @@ async function main() {
   if (!provider) throw new Error(`Unknown provider: ${values.provider}`);
   const limit = values.limit === undefined ? undefined : Number(values.limit);
   if (limit !== undefined && (!Number.isSafeInteger(limit) || limit <= 0 || limit > 2_147_483_647)) throw new Error("--limit must be a positive integer");
-  const concurrency = provider === "mitOcw" ? 1 : 3;
+  const concurrency = process.env.BACKFILL_CONCURRENCY ? Number(process.env.BACKFILL_CONCURRENCY) : provider === "mitOcw" ? 1 : 3;
   const todo = await getDb()
     .select({ id: courses.id })
     .from(courses)
