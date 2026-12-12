@@ -8,7 +8,7 @@ async function main() {
   const rows = toMitOcwCourseRows(await fetchMitOcwCatalogue());
   const count = values["dry-run"] ? rows.length : await upsertCourseRows(rows);
   const video = rows.filter((course) => course.contentType === "Video").length;
-  console.log(`${values["dry-run"] ? "Validated" : "Synced"} ${count} MIT OpenCourseWare courses (${video} tagged with video).`);
+  console.log(`${values["dry-run"] ? "Validated" : "Synced"} ${count} MIT OpenCourseWare courses (${video} with a video tag or reviewed teaching recordings).`);
   process.exit(0);
 }
 
