@@ -18,6 +18,7 @@ import {
 import "./globals.css";
 import { TopNav } from "@/components/nav/TopNav";
 import { Footer } from "@/components/nav/Footer";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/siteMetadata";
 
 // IBM Plex: an engineering typeface for engineering lectures. Loaded at 400
 // only, so there is no bold to reach for — hierarchy comes from size, tracking
@@ -56,9 +57,6 @@ const oriya = Noto_Sans_Oriya({ weight: "400", subsets: ["oriya"], variable: "--
 const indic = [devanagari, bengali, tamil, telugu, kannada, malayalam, gujarati, gurmukhi, oriya];
 
 const SITE_NAME = "Learnify";
-const TAGLINE = "Pause any NPTEL lecture and ask";
-const DESCRIPTION =
-  "Stuck on an NPTEL lecture? Pause and ask, by voice or text, in Hindi, Tamil, Bengali, Telugu and more. The answer comes from what the professor just said. Then practise it with quizzes and flashcards from the same lecture. Free, for courses from the IITs, IISc and over 100 other institutes.";
 
 /** Absolute URLs for OG tags need an origin. Set NEXT_PUBLIC_SITE_URL in the
  *  deployed environment; locally the dev origin is the honest answer. */
@@ -67,10 +65,10 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_NAME}: ${TAGLINE}`,
+    default: SITE_TITLE,
     template: `%s · ${SITE_NAME}`,
   },
-  description: DESCRIPTION,
+  description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   authors: [{ name: "Ahmed Fahim", url: "https://github.com/ahmedfahim21" }],
   creator: "Ahmed Fahim",
@@ -78,6 +76,7 @@ export const metadata: Metadata = {
     "NPTEL",
     "NPTEL lectures",
     "NPTEL doubts",
+    "MIT OpenCourseWare",
     "ask doubts in Hindi",
     "IIT lectures",
     "learn in Tamil",
@@ -89,15 +88,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    title: `${SITE_NAME}: ${TAGLINE}`,
-    description: DESCRIPTION,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     url: SITE_URL,
     locale: "en",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE_NAME}: ${TAGLINE}`,
-    description: DESCRIPTION,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
   robots: { index: true, follow: true },
 };

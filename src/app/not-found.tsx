@@ -7,7 +7,7 @@ export default function NotFound() {
       <p className="label shirorekha">Not found</p>
       <h1 className="text-3xl">This page isn&apos;t here.</h1>
       <p className="max-w-md text-(--color-mist)">
-        The link may be old, or the lecture may have moved. Every NPTEL course is still a search away.
+        The link may be old, or the lecture may have moved. Browse the catalogue to find a course.
       </p>
       <div>
         <Link href="/courses" className="btn btn-primary">

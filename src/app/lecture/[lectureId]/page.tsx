@@ -3,6 +3,7 @@
 import { Keyboard, Mic, SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { MIT_OCW_LICENSE_URL } from "@/lib/courses/providers";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -303,6 +304,15 @@ export default function LecturePage() {
             <h1 className="text-3xl">{view.lecture.title}</h1>
           ) : (
             <div className="h-9 w-2/3 animate-pulse rounded-xl bg-(--color-raised)" />
+          )}
+          {view?.attribution && (
+            <p className="text-sm text-(--color-mist)">
+              {view.attribution.professor}. {view.attribution.courseTitle}.
+              {view.attribution.term && ` ${view.attribution.term}.`}{" "}
+              <a href={view.attribution.sourceUrl} className="link" target="_blank" rel="noreferrer">MIT OpenCourseWare</a>.{" "}
+              <a href={MIT_OCW_LICENSE_URL} className="link" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a>.
+              {" "}Learnify adapts the transcript into study material and translations.
+            </p>
           )}
         </div>
 

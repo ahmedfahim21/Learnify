@@ -1,18 +1,18 @@
-import { and, asc, count, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { type Course, courses, generatedScreens, type Lecture, lectures, type NewCourse, type NewLecture, studyPacks, transcripts } from "@/db/schema";
 import { type Lang, LANGUAGES } from "@/lib/languages";
+import { fetchMitOcwOutline } from "@/lib/mitOcw/outline";
 import { fetchCourseOutline } from "@/lib/nptel/client";
 import type { NptelCourseList, NptelLesson } from "@/lib/nptel/decode";
 import { STUDY_PROMPT_VERSION } from "@/lib/study/generate";
 
 import { type CoverageTier, coverageTier, STUDYABLE_SHARE, VIDEO_ONLY_SHARE } from "./coverage";
+import { parseCourseId, type CourseProvider } from "./providers";
 
 /**
- * The course bank in Postgres. The full course list is mirrored by
- * scripts/nptelSync.ts; a course's lectures are fetched from NPTEL the first
- * time anyone opens it, then served from the database for everyone after.
+ * Both providers' outlines are fetched on first open and cached in Postgres.
  */
 
 // --- Pure mapping (tested directly) -----------------------------------------
@@ -35,8 +35,10 @@ export function toCourseRows(list: NptelCourseList, now: Date = new Date()): New
   });
 }
 
-/** Indic languages NPTEL has human subtitles for, on at least half the playable lectures. */
-export function humanLangsOf(lessons: NptelLesson[]): Lang[] {
+type CaptionCoverage = Pick<NptelLesson, "youtubeId" | "vttIds">;
+
+/** Indic languages with provider subtitles on at least half the playable lectures. */
+export function humanLangsOf(lessons: CaptionCoverage[]): Lang[] {
   const playable = lessons.filter((l) => l.youtubeId);
   if (playable.length === 0) return [];
   return (Object.keys(LANGUAGES) as Lang[]).filter((code) => {
@@ -66,7 +68,11 @@ const UPSERT_CHUNK = 500;
 
 /** Upsert the whole NPTEL list. Outline state (`humanLangs`, `outlineFetchedAt`) is left alone. */
 export async function syncCourseList(list: NptelCourseList): Promise<number> {
-  const rows = toCourseRows(list);
+  return upsertCourseRows(toCourseRows(list));
+}
+
+/** Catalogue metadata refreshes independently from cached outlines and study data. */
+export async function upsertCourseRows(rows: NewCourse[]): Promise<number> {
   const db = getDb();
   for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
     await db
@@ -80,7 +86,11 @@ export async function syncCourseList(list: NptelCourseList): Promise<number> {
           institute: sql`excluded.institute`,
           disciplineId: sql`excluded.discipline_id`,
           disciplineName: sql`excluded.discipline_name`,
-          contentType: sql`excluded.content_type`,
+          sourceUrl: sql`excluded.source_url`,
+          term: sql`excluded.term`,
+          contentType: sql`case when ${courses.provider} = 'mitOcw'
+            and ${courses.outlineFetchedAt} is not null and ${courses.contentType} = 'Web'
+            and ${courses.captionShare} = 0 then 'Web' else excluded.content_type end`,
           syncedAt: sql`excluded.synced_at`,
         },
       });
@@ -94,20 +104,33 @@ export interface CourseWithLectures {
 }
 
 /**
- * A course and its lectures, fetching the outline from NPTEL on first open.
- * Two first opens at once both upsert the same rows, which is harmless.
+ * A course and its lectures, fetching the provider's outline on first open.
+ * Concurrent first opens only store one outline.
  * Returns null for an id that isn't in the course bank.
  */
 export async function getCourseWithLectures(courseId: number): Promise<CourseWithLectures | null> {
   const db = getDb();
-  const [course] = await db.select().from(courses).where(eq(courses.id, courseId));
+  let [course] = await db.select().from(courses).where(eq(courses.id, courseId));
   if (!course) return null;
 
-  if (!course.outlineFetchedAt) {
-    const outline = await fetchCourseOutline(courseId);
-    const rows = toLectureRows(courseId, outline.lessons);
-    const humanLangs = humanLangsOf(outline.lessons);
-    await db.transaction(async (tx) => {
+  if (!course.outlineFetchedAt && (course.provider === "nptel" || course.contentType === "Video")) {
+    const outline = await loadOutline(course);
+    const stored = await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(courses)
+        .set({
+          humanLangs: humanLangsOf(outline.coverage),
+          captionShare: captionShareOf(outline.coverage),
+          outlineFetchedAt: new Date(),
+          contentType: course.provider === "mitOcw" && !outline.rows.length ? "Web" : course.contentType,
+        })
+        .where(and(eq(courses.id, courseId), isNull(courses.outlineFetchedAt)))
+        .returning();
+      if (!updated) {
+        const [existing] = await tx.select().from(courses).where(eq(courses.id, courseId));
+        return existing;
+      }
+      const { rows } = outline;
       if (rows.length > 0) {
         await tx
           .insert(lectures)
@@ -119,19 +142,16 @@ export async function getCourseWithLectures(courseId: number): Promise<CourseWit
               unitName: sql`excluded.unit_name`,
               title: sql`excluded.title`,
               youtubeId: sql`excluded.youtube_id`,
+              sourceUrl: sql`excluded.source_url`,
               conceptsCovered: sql`excluded.concepts_covered`,
               vttRefs: sql`excluded.vtt_refs`,
             },
           });
       }
-      await tx
-        .update(courses)
-        .set({ humanLangs, captionShare: captionShareOf(outline.lessons), outlineFetchedAt: new Date() })
-        .where(eq(courses.id, courseId));
+      return updated;
     });
-    course.humanLangs = humanLangs;
-    course.captionShare = captionShareOf(outline.lessons);
-    course.outlineFetchedAt = new Date();
+    if (!stored) return null;
+    course = stored;
   }
 
   const rows = await db
@@ -142,10 +162,23 @@ export async function getCourseWithLectures(courseId: number): Promise<CourseWit
   return { course, lectures: rows };
 }
 
+async function loadOutline(course: Course): Promise<{ rows: NewLecture[]; coverage: CaptionCoverage[] }> {
+  if (course.provider === "nptel") {
+    const outline = await fetchCourseOutline(course.id);
+    return { rows: toLectureRows(course.id, outline.lessons), coverage: outline.lessons };
+  }
+  if (!course.sourceUrl) throw new Error(`MIT OpenCourseWare course ${course.id} is missing its source URL`);
+  const lessons = await fetchMitOcwOutline(course.sourceUrl);
+  return {
+    rows: lessons.map((lesson, position) => ({ ...lesson, courseId: course.id, position })),
+    coverage: lessons.map((lesson) => ({ youtubeId: lesson.youtubeId, vttIds: lesson.vttRefs })),
+  };
+}
+
 export const COURSE_PAGE_SIZE = 30;
 
-/** Share of lessons with a video and NPTEL English captions; 0 for a course with none. */
-export function captionShareOf(lessons: NptelLesson[]): number {
+/** Share of lessons with a video and provider English captions; 0 for a course with none. */
+export function captionShareOf(lessons: CaptionCoverage[]): number {
   if (lessons.length === 0) return 0;
   return lessons.filter((l) => l.youtubeId && l.vttIds[LANGUAGES.en.nptelName]).length / lessons.length;
 }
@@ -206,11 +239,11 @@ export interface Discipline {
 }
 
 /** Disciplines with how many video courses each has, largest first. */
-export async function listDisciplines(): Promise<Discipline[]> {
+export async function listDisciplines(provider?: CourseProvider): Promise<Discipline[]> {
   const rows = await getDb()
     .select({ id: courses.disciplineId, name: courses.disciplineName, courses: count() })
     .from(courses)
-    .where(eq(courses.contentType, "Video"))
+    .where(and(eq(courses.contentType, "Video"), provider === undefined ? undefined : eq(courses.provider, provider)))
     .groupBy(courses.disciplineId, courses.disciplineName)
     .orderBy(sql`count(*) desc`, asc(courses.disciplineName));
   return rows;
@@ -218,6 +251,7 @@ export async function listDisciplines(): Promise<Discipline[]> {
 
 export interface ListCoursesQuery {
   disciplineId?: number;
+  provider?: CourseProvider;
   q?: string;
   /** Where the previous page ended: its last course's tier and id. */
   cursor?: CourseCursor;
@@ -239,16 +273,18 @@ const tierSql = sql<number>`(case when ${courses.captionShare} >= ${STUDYABLE_SH
 /** The opaque page cursor, "tier.id", and back; null for anything else. */
 export const encodeCursor = (c: CourseCursor) => `${c.tier}.${c.id}`;
 export function decodeCursor(raw: string): CourseCursor | null {
-  const m = /^([012])\.(\d{1,12})$/.exec(raw);
-  return m ? { tier: Number(m[1]) as CoverageTier, id: Number(m[2]) } : null;
+  const m = /^([012])\.(-?\d{1,12})$/.exec(raw);
+  if (!m) return null;
+  const id = parseCourseId(m[2]);
+  return id === null ? null : { tier: Number(m[1]) as CoverageTier, id };
 }
 
 /**
  * Browse video courses, optionally by discipline and a search over title,
  * professor and institute. Courses that can mostly be studied come first,
- * mostly-video-only ones last; within a tier, NPTEL's id order.
+ * mostly-video-only ones last. Within a tier, sort by course id.
  */
-export async function listCourses({ disciplineId, q, cursor, limit }: ListCoursesQuery): Promise<CoursePage> {
+export async function listCourses({ disciplineId, provider, q, cursor, limit }: ListCoursesQuery): Promise<CoursePage> {
   const term = q?.trim();
   const pattern = term ? `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   const rows = await getDb()
@@ -257,6 +293,7 @@ export async function listCourses({ disciplineId, q, cursor, limit }: ListCourse
     .where(
       and(
         eq(courses.contentType, "Video"),
+        provider === undefined ? undefined : eq(courses.provider, provider),
         disciplineId === undefined ? undefined : eq(courses.disciplineId, disciplineId),
         cursor === undefined ? undefined : sql`(${tierSql}, ${courses.id}) > (${cursor.tier}, ${cursor.id})`,
         pattern
@@ -293,7 +330,7 @@ export interface Readiness {
   notes: Lang[];
   quiz: Lang[];
   pack: Lang[];
-  /** An English transcript is stored (from NPTEL or, before YouTube started refusing, YouTube). */
+  /** An English transcript is stored. */
   transcript: boolean;
 }
 
@@ -334,6 +371,9 @@ export async function studyReadiness(lectureIds: string[]): Promise<Map<string, 
 
 export interface CourseDto {
   id: number;
+  provider: CourseProvider;
+  sourceUrl: string | null;
+  term: string | null;
   title: string;
   professor: string;
   institute: string;
@@ -350,17 +390,17 @@ export interface CourseDto {
 export interface LectureDto {
   id: string;
   position: number;
-  nptelLessonId: number;
+  nptelLessonId: number | null;
   unitName: string;
   title: string;
   youtubeId: string | null;
-  /** Language codes with an NPTEL human subtitle track for this lecture, English included. */
+  /** Language codes with a provider subtitle track for this lecture, English included. */
   captionLangs: Lang[];
   /** Study screens already written for it, by language. */
   ready: Readiness;
   /**
    * Whether anything can be studied from it: it needs English text, from
-   * NPTEL's captions or a stored transcript. Without either it's video only.
+   * provider captions or a stored transcript. Without either it's video only.
    */
   studyable: boolean;
 }
@@ -368,6 +408,9 @@ export interface LectureDto {
 export function toCourseDto(c: Course, lectureCount: number | null = null): CourseDto {
   return {
     id: c.id,
+    provider: c.provider,
+    sourceUrl: c.sourceUrl,
+    term: c.term,
     title: c.title,
     professor: c.professor,
     institute: c.institute,

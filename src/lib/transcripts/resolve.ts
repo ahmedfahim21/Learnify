@@ -1,4 +1,5 @@
 import { LANGUAGES, type Lang } from "@/lib/languages";
+import { PROVIDER_NAME, type CourseProvider } from "@/lib/courses/providers";
 
 import { mergeCues, type Segment } from "./merge";
 import { type Cue, parseVtt } from "./vtt";
@@ -6,9 +7,8 @@ import { type Cue, parseVtt } from "./vtt";
 /**
  * Where a lecture's subtitles come from, in order of preference.
  *
- * English: NPTEL's caption file, then the YouTube track. Another language:
- * NPTEL's human translation when it has one and its timing matches the
- * English, otherwise a machine translation of the English segments.
+ * English: the provider's caption file, then the YouTube track. Another
+ * language: a matching provider track, then machine translation from English.
  *
  * The fetchers are passed in, so the chain is tested without the network and
  * the same code runs in the job, the spike and scripts.
@@ -16,6 +16,7 @@ import { type Cue, parseVtt } from "./vtt";
 
 export interface TranscriptSources {
   nptelVtt: (ref: string) => Promise<string>;
+  mitOcwVtt: (ref: string) => Promise<string>;
   youtubeCues: (videoId: string) => Promise<Cue[]>;
   translate: (english: Segment[], lang: Lang, opts?: TranslateRun) => Promise<{ segments: Segment[]; model: string }>;
 }
@@ -29,12 +30,13 @@ export interface TranslateRun {
 }
 
 export interface LectureRefs {
+  provider?: CourseProvider;
   youtubeId: string | null;
   vttRefs: Record<string, string>;
 }
 
 export interface Resolved {
-  source: "nptel" | "youtube" | "sarvam";
+  source: CourseProvider | "youtube" | "sarvam";
   segments: Segment[];
   durationSec: number;
   model: string | null;
@@ -58,25 +60,27 @@ const MAX_DURATION_DRIFT = 0.1;
 const durationOf = (segments: Segment[]) => Math.max(0, ...segments.map((s) => s.endSec));
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function fromNptel(ref: string, sources: TranscriptSources): Promise<Segment[]> {
-  const segments = mergeCues(parseVtt(await sources.nptelVtt(ref)));
+async function fromProvider(provider: CourseProvider, ref: string, sources: TranscriptSources): Promise<Segment[]> {
+  const fetchVtt = provider === "mitOcw" ? sources.mitOcwVtt : sources.nptelVtt;
+  const segments = mergeCues(parseVtt(await fetchVtt(ref)));
   if (segments.length === 0) throw new Error("caption file has no cues");
   return segments;
 }
 
 export async function resolveEnglish(lecture: LectureRefs, sources: TranscriptSources): Promise<Resolved> {
   const attempts: string[] = [];
+  const provider = lecture.provider ?? "nptel";
 
   const ref = lecture.vttRefs[LANGUAGES.en.nptelName];
   if (ref) {
     try {
-      const segments = await fromNptel(ref, sources);
-      return { source: "nptel", segments, durationSec: durationOf(segments), model: null, attempts };
+      const segments = await fromProvider(provider, ref, sources);
+      return { source: provider, segments, durationSec: durationOf(segments), model: null, attempts };
     } catch (err) {
-      attempts.push(`NPTEL caption file: ${reason(err)}`);
+      attempts.push(`${PROVIDER_NAME[provider]} caption file: ${reason(err)}`);
     }
   } else {
-    attempts.push("NPTEL lists no English caption file");
+    attempts.push(`${PROVIDER_NAME[provider]} lists no English caption file`);
   }
 
   if (lecture.youtubeId) {
@@ -103,11 +107,12 @@ export async function resolveLanguage(
 ): Promise<Resolved> {
   if (lang === "en") return english;
   const attempts: string[] = [];
+  const provider = lecture.provider ?? "nptel";
 
   const ref = lecture.vttRefs[LANGUAGES[lang].nptelName];
   if (ref) {
     try {
-      const segments = await fromNptel(ref, sources);
+      const segments = await fromProvider(provider, ref, sources);
       const durationSec = durationOf(segments);
       const drift = Math.abs(durationSec - english.durationSec) / english.durationSec;
       if (drift > MAX_DURATION_DRIFT) {
@@ -115,9 +120,9 @@ export async function resolveLanguage(
           `runs ${Math.round(durationSec)}s against the English ${Math.round(english.durationSec)}s; likely a different cut`,
         );
       }
-      return { source: "nptel", segments, durationSec, model: null, attempts };
+      return { source: provider, segments, durationSec, model: null, attempts };
     } catch (err) {
-      attempts.push(`NPTEL ${LANGUAGES[lang].name} caption file: ${reason(err)}`);
+      attempts.push(`${PROVIDER_NAME[provider]} ${LANGUAGES[lang].name} caption file: ${reason(err)}`);
     }
   }
 

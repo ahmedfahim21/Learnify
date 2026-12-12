@@ -6,6 +6,7 @@ import { BrandLogo, BRANDS } from "@/components/site/Brands";
 import { CyclingLanguage } from "@/components/site/CyclingLanguage";
 import { FeaturedShelf } from "@/components/site/FeaturedShelf";
 import { InstituteMarquee } from "@/components/site/InstituteMarquee";
+import { LectureSources } from "@/components/site/LectureSources";
 
 /**
  * Landing page, kept to what a student needs to decide: what this is (the
@@ -27,7 +28,7 @@ const STEPS = [
     numeral: "१",
     numeralLang: "hi",
     title: "Pick a lecture",
-    body: "Any of 3,050 NPTEL courses from over 100 institutes, the IITs and IISc among them, played in YouTube's player as the professor recorded it. Learnify adds to NPTEL; it doesn't replace it.",
+    body: "Choose a course from NPTEL or MIT OpenCourseWare. Watch the original lecture in YouTube's player and practise with material drawn from its transcript.",
   },
   {
     numeral: "২",
@@ -56,11 +57,11 @@ export default function HomePage() {
       <section className="haze">
        <div className="wrap grid items-center gap-12 pt-12 sm:pt-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="space-y-8">
-          <p className="eyebrow text-(--color-signal)">Free · for every NPTEL lecture</p>
+          <LectureSources />
           <h1 className="text-[2.6rem] leading-[1.06] tracking-[-0.035em] sm:text-[4rem]">
-            <span className="sr-only">Pause any NPTEL lecture and ask. Answers in your language.</span>
+            <span className="sr-only">Pause a lecture and ask. Answers in your language.</span>
             <span aria-hidden>
-              Pause any NPTEL lecture and ask.
+              Pause a lecture and ask.
               <br />
               Answers in <CyclingLanguage />
             </span>
@@ -118,6 +119,7 @@ export default function HomePage() {
                 {n === 0 && (
                   <>
                     <BrandChip brand="nptel" />
+                    <BrandChip brand="mitOcw" />
                     <BrandChip brand="youtube" label="YouTube" />
                   </>
                 )}
@@ -152,7 +154,7 @@ export default function HomePage() {
 const GLOWS = ["var(--haze-mint)", "var(--haze-cool)", "var(--color-accent)"];
 
 /** Heights that give the logos the same visual weight: Sarvam's wordmark is wide and bold, OpenUI's has room around it. */
-const BRAND_HEIGHT: Record<keyof typeof BRANDS, number> = { sarvam: 11, openui: 24, nptel: 16, youtube: 16, github: 16 };
+const BRAND_HEIGHT: Record<keyof typeof BRANDS, number> = { sarvam: 11, openui: 24, nptel: 16, mitOcw: 34, youtube: 16, github: 16 };
 
 function BrandChip({ brand, label }: { brand: keyof typeof BRANDS; label?: string }) {
   return (
@@ -162,7 +164,7 @@ function BrandChip({ brand, label }: { brand: keyof typeof BRANDS; label?: strin
       rel="noreferrer"
       className="tile inline-flex min-h-10 items-center gap-2 rounded-full border border-(--color-line) bg-white px-3.5 text-sm"
     >
-      <BrandLogo brand={brand} height={BRAND_HEIGHT[brand]} mark={Boolean(label)} />
+      <BrandLogo brand={brand} height={BRAND_HEIGHT[brand]} mark={Boolean(label)} className={brand === "mitOcw" ? "rounded-sm" : undefined} />
       {label}
     </a>
   );
