@@ -105,7 +105,9 @@ export function CourseCard({ course }: { course: CourseDto }) {
         <InstituteBadge institute={course.institute} colour={colour} size={36} />
         <span className="min-w-0 text-sm leading-tight">
           <span className="block truncate">{course.professor}</span>
-          <span className="block truncate text-(--color-mist)">{course.provider === "mitOcw" ? provider : course.institute}</span>
+          <span className="block truncate text-(--color-mist)">
+            {course.provider === "nptel" ? `${provider} · ${course.institute}` : provider}
+          </span>
         </span>
       </span>
     </Link>

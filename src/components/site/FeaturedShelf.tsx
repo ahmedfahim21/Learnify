@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { CourseCard, CourseCardSkeleton } from "@/components/courses/CourseCard";
+import { PROVIDER_NAME } from "@/lib/courses/providers";
 import type { CourseDto } from "@/lib/courses/repo";
 import type { FeaturedLecture } from "@/lib/lectures/featured";
 
 /**
- * Picks from MIT OpenCourseWare and the featured course catalogue.
+ * Introductory MIT OpenCourseWare lectures and featured NPTEL courses.
  */
 /** Enough to pick from without turning the landing page into the catalogue. */
 const SHOWN = 6;
@@ -23,7 +24,7 @@ export function FeaturedShelf() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/courses?featured=1&include=mitLectures")
+    fetch("/api/courses?featured=1&provider=nptel&include=mitLectures")
       .then(async (res) => {
         // A crashed route answers 500 with an empty body; report the status, not a JSON parse error.
         const body = await res.json().catch(() => ({}));
@@ -43,7 +44,7 @@ export function FeaturedShelf() {
       {(content === null || content.mitLectures.length > 0) && (
         <section className="wrap space-y-6" aria-labelledby="featured-mit-heading">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 id="featured-mit-heading" className="text-4xl tracking-[-0.03em] sm:text-5xl">Lectures from MIT OpenCourseWare</h2>
+            <h2 id="featured-mit-heading" className="text-4xl tracking-[-0.03em] sm:text-5xl">Lectures from {PROVIDER_NAME.mitOcw}</h2>
             <Link href="/courses" className="btn btn-secondary">All courses →</Link>
           </div>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 [&>li]:min-w-0">
@@ -66,7 +67,7 @@ export function FeaturedShelf() {
       )}
       {(content === null || content.courses.length > 0) && (
         <section className="wrap space-y-6" aria-labelledby="featured-heading">
-          <h2 id="featured-heading" className="text-4xl tracking-[-0.03em] sm:text-5xl">Featured courses</h2>
+          <h2 id="featured-heading" className="text-4xl tracking-[-0.03em] sm:text-5xl">Featured {PROVIDER_NAME.nptel} courses</h2>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 [&>li]:min-w-0">
             {content === null
               ? Array.from({ length: SHOWN }, (_, i) => <li key={i}><CourseCardSkeleton /></li>)

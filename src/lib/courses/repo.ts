@@ -228,8 +228,12 @@ export async function setFeatured(ranked: number[]): Promise<void> {
   });
 }
 
-export async function listFeatured(): Promise<Course[]> {
-  return getDb().select().from(courses).where(isNotNull(courses.featuredRank)).orderBy(asc(courses.featuredRank));
+export async function listFeatured(provider?: CourseProvider): Promise<Course[]> {
+  return getDb()
+    .select()
+    .from(courses)
+    .where(and(isNotNull(courses.featuredRank), provider === undefined ? undefined : eq(courses.provider, provider)))
+    .orderBy(asc(courses.featuredRank));
 }
 
 export interface Discipline {

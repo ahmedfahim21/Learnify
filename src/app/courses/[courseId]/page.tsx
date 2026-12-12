@@ -94,7 +94,7 @@ export default function CoursePage() {
                     {course.sourceUrl ? (
                       <a href={course.sourceUrl} target="_blank" rel="noreferrer" className="link">{provider}</a>
                     ) : (
-                      `${course.institute} · ${provider}`
+                      `${provider} · ${course.institute}`
                     )}
                     {course.term && ` · ${course.term}`}
                   </span>
