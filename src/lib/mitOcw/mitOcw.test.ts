@@ -158,3 +158,63 @@ describe("MIT OpenCourseWare outlines", () => {
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
 });
+
+describe("reviewed recordings without a course-level video tag", () => {
+  const astrodynamics = "https://ocw.mit.edu/courses/16-346-astrodynamics-fall-2008/";
+  const url = astrodynamics + "resources/video-lecture/";
+  const caption = astrodynamics + "4eaf8eada19258f49597bde37f262b06_SJI-SAs1Rnk.vtt";
+  const video = {
+    uid: "astrodynamics", title: "Video Lecture", resourcetype: "Video", license,
+    video_metadata: { youtube_id: "SJI-SAs1Rnk" },
+    video_files: { video_captions_file: caption },
+  };
+  const metadata = { license, learning_resource_types: ["Lecture Notes"] };
+
+  it("promotes a reviewed course on each sync and honors the feed license", () => {
+    const now = new Date("2026-12-12");
+    const input = { ...record, url: astrodynamics, course_feature: ["Lecture Notes"] };
+    const [before] = toMitOcwCourseRows([{ ...input, license_cc: false }], now);
+    expect(before.contentType).toBe("Web");
+    expect(toMitOcwCourseRows([input], now)).toEqual([{ ...before, contentType: "Video" }]);
+    expect(toMitOcwCourseRows([{ ...input, published: false }], now)).toEqual([]);
+  });
+
+  it("reads only the reviewed resource and accepts its legacy English caption field", async () => {
+    const fetcher = responses({ [astrodynamics + "data.json"]: metadata, [url + "data.json"]: video });
+    expect(await fetchMitOcwOutline(astrodynamics, fetcher)).toEqual([{
+      title: "Video Lecture", sourceUrl: url, unitName: "Lecture videos", youtubeId: "SJI-SAs1Rnk",
+      vttRefs: { English: caption },
+    }]);
+    expect(fetcher.mock.calls.map(([ref]) => String(ref))).toEqual([astrodynamics + "data.json", url + "data.json"]);
+  });
+
+  it("refuses a replaced video or missing reviewed captions and skips a withdrawn license", async () => {
+    const fetchReviewed = (resource: object) => fetchMitOcwOutline(astrodynamics, responses({
+      [astrodynamics + "data.json"]: metadata, [url + "data.json"]: resource,
+    }));
+    await expect(fetchReviewed({ ...video, video_metadata: { youtube_id: "ZA-tUyM_y7s" } })).rejects.toThrow("Recording changed");
+    await expect(fetchReviewed({ ...video, video_files: {} })).rejects.toThrow("Reviewed caption missing");
+    await expect(fetchReviewed({ ...video, license: "All rights reserved" })).resolves.toEqual([]);
+  });
+
+  it("keeps audio lecture order, accepts .webvtt, and suppresses unverified English tracks", async () => {
+    const { reviewedOutlines } = await import("./reviewedOutlines");
+    for (const slug of ["12-742-marine-chemistry-fall-2006", "9-01-neuroscience-and-behavior-fall-2003"]) {
+      const entries = reviewedOutlines[slug]!;
+      const baseUrl = `https://ocw.mit.edu/courses/${slug}/`;
+      const routes: Record<string, unknown> = { [baseUrl + "data.json"]: metadata };
+      const expected = entries.map(([resource, youtubeId, unitName, englishCaption]) => {
+        const sourceUrl = baseUrl + "resources/" + resource + "/";
+        routes[sourceUrl + "data.json"] = {
+          ...video, title: resource, video_metadata: { youtube_id: youtubeId },
+          video_files: { video_captions_resources: [
+            { language: "en", file: baseUrl + "shared.vtt" }, { language: "en", file: baseUrl + (englishCaption ?? "shared.vtt") },
+          ] },
+        };
+        return { title: resource, sourceUrl, youtubeId, unitName, vttRefs: englishCaption ? { English: baseUrl + englishCaption } : {} };
+      });
+      expect(expected.every((row) => row.unitName === "Audio lectures")).toBe(true);
+      expect(await fetchMitOcwOutline(baseUrl, responses(routes))).toEqual(expected);
+    }
+  });
+});

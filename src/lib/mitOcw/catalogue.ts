@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import type { NewCourse } from "@/db/schema";
 
+import { reviewedOutlines } from "./reviewedOutlines";
+
 export const OCW_ORIGIN = "https://ocw.mit.edu";
 const API_ORIGIN = "https://api.learn.mit.edu";
 const COURSE_FEED = "/api/v1/courses/";
@@ -36,6 +38,10 @@ export function ocwCourseUrl(raw: string): URL {
   }
   if (!url.pathname.endsWith("/")) url.pathname += "/";
   return url;
+}
+
+export function reviewedRecordings(course: URL) {
+  return reviewedOutlines[course.pathname.split("/")[2]];
 }
 
 export function isVideoFeature(feature: string): boolean {
@@ -98,7 +104,7 @@ function disciplineId(departmentId: string): number {
 export function toMitOcwCourseRows(list: MitOcwCourse[], now = new Date()): NewCourse[] {
   const disciplines = new Map<number, string>();
   return list.filter((course) => course.published).map((course) => {
-    const sourceUrl = ocwCourseUrl(course.url).href;
+    const courseUrl = ocwCourseUrl(course.url);
     const department = course.departments[0];
     const key = department?.department_id ?? "";
     const id = disciplineId(key);
@@ -110,14 +116,14 @@ export function toMitOcwCourseRows(list: MitOcwCourse[], now = new Date()): NewC
     return {
       id: SEEDED_IDS.get(course.id) ?? -(course.id + 3),
       provider: "mitOcw",
-      sourceUrl,
+      sourceUrl: courseUrl.href,
       title: course.title,
       professor: [...new Set(run?.instructors.map((person) => person.full_name.trim()).filter(Boolean))].join(", "),
       institute: "Massachusetts Institute of Technology",
       disciplineId: id,
       disciplineName,
       term: [run?.semester, run?.year].filter(Boolean).join(" ") || null,
-      contentType: course.license_cc && course.course_feature?.some(isVideoFeature) ? "Video" : "Web",
+      contentType: course.license_cc && (course.course_feature?.some(isVideoFeature) || reviewedRecordings(courseUrl)?.length) ? "Video" : "Web",
       syncedAt: now,
     };
   });

@@ -1,4 +1,4 @@
-const CAPTION_URL = /^https:\/\/ocw\.mit\.edu\/courses\/[a-z0-9][a-z0-9._-]*\/[\w.-]+\.vtt$/;
+const CAPTION_URL = /^https:\/\/ocw\.mit\.edu\/courses\/[a-z0-9][a-z0-9._-]*\/[\w.-]+\.(?:vtt|webvtt)$/;
 const MAX_BYTES = 2 * 1024 * 1024;
 
 export const isMitOcwCaptionUrl = (ref: string): boolean => CAPTION_URL.test(ref);
