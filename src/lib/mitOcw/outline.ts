@@ -3,7 +3,7 @@ import { z } from "zod";
 import { LANGUAGES } from "@/lib/languages";
 import { isMitOcwCaptionUrl } from "@/lib/transcripts/mitOcwVtt";
 
-import { isVideoFeature, MitOcwFetchError, mitRequest, ocwCourseUrl } from "./catalogue";
+import { isVideoFeature, MitOcwFetchError, mitRequest, ocwCourseUrl, reviewedRecordings } from "./catalogue";
 
 const OCW_LICENCE = /^https?:\/\/creativecommons\.org\/licenses\/by-nc-sa\/4\.0\/?$/;
 const YOUTUBE_ID = /^[\w-]{11}$/;
@@ -19,6 +19,7 @@ const resourceSchema = z.object({
   parent_title: z.string().nullish(),
   video_metadata: z.object({ youtube_id: z.string().nullish() }).nullish(),
   video_files: z.object({
+    video_captions_file: z.unknown().optional(),
     video_captions_resources: z.array(z.object({ file: z.string(), language: z.string() })).nullish(),
   }).nullish(),
 });
@@ -84,8 +85,36 @@ export async function fetchMitOcwOutline(sourceUrl: string, fetcher: typeof fetc
   try {
     const course = ocwCourseUrl(sourceUrl);
     const json = async (url: URL) => (await mitRequest(url, fetcher)).json();
+    const metadataRequest = json(new URL("data.json", course)).then((body) => courseSchema.parse(body));
+    const reviewed = reviewedRecordings(course);
+    if (reviewed) {
+      const metadata = await metadataRequest;
+      const lessons = await mapBatch([...reviewed], async ([slug, youtubeId, unit, englishCaption]) => {
+        const url = new URL(`resources/${slug}/data.json`, course);
+        const video = resourceSchema.parse(await json(url));
+        const lesson = parseLecture(course, metadata.license, video, url, unit);
+        if (!lesson) return null;
+        if (lesson.youtubeId !== youtubeId) throw new Error(`Recording changed at ${url.href}`);
+
+        // Some resources point to another lecture's captions. Attach only the reviewed English track.
+        delete lesson.vttRefs.English;
+        if (englishCaption) {
+          const caption = new URL(englishCaption, course).href;
+          const files = video.video_files;
+          const tracks = (files?.video_captions_resources ?? [])
+            .filter((track) => /^en(?:-|$)/i.test(track.language)).map((track) => track.file);
+          if (typeof files?.video_captions_file === "string") tracks.push(files.video_captions_file);
+          if (!isMitOcwCaptionUrl(caption) || !tracks.some((ref) => new URL(ref, course).href === caption)) {
+            throw new Error(`Reviewed caption missing at ${url.href}`);
+          }
+          lesson.vttRefs.English = caption;
+        }
+        return lesson;
+      });
+      return lessons.filter((lesson): lesson is MitOcwLecture => lesson !== null);
+    }
     const [metadata, contentMap] = await Promise.all([
-      json(new URL("data.json", course)).then((body) => courseSchema.parse(body)),
+      metadataRequest,
       json(new URL("content_map.json", course)).then((body) => contentMapSchema.parse(body)),
     ]);
     const files = Object.values(contentMap);
