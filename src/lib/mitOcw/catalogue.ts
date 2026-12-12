@@ -27,6 +27,7 @@ export type MitOcwCourse = z.infer<typeof courseRecord>;
 
 /** Keep the URLs and database ids from the original 67-lecture import. */
 const SEEDED_IDS = new Map([[5107, -3], [4345, -2], [5230, -1]]);
+export const MIT_OCW_STARTER_IDS = [...SEEDED_IDS.values()];
 
 export function ocwCourseUrl(raw: string): URL {
   const url = new URL(raw);

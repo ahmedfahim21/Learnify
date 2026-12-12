@@ -11,10 +11,13 @@ const mocks = vi.hoisted(() => ({
   listCourses: vi.fn(),
   listDisciplines: vi.fn(),
   listFeatured: vi.fn(),
+  listFeaturedMitLectures: vi.fn(),
   getCourseWithLectures: vi.fn(),
   lectureCounts: vi.fn(),
   studyReadiness: vi.fn(),
 }));
+
+vi.mock("@/lib/lectures/featured", () => ({ listFeaturedMitLectures: mocks.listFeaturedMitLectures }));
 
 vi.mock("@/lib/courses/repo", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/courses/repo")>();
@@ -116,6 +119,7 @@ beforeEach(() => {
   mocks.listDisciplines.mockResolvedValue([{ id: 106, name: "Computer Science and Engineering", courses: 412 }]);
   mocks.lectureCounts.mockResolvedValue(new Map([[106106127, 42]]));
   mocks.studyReadiness.mockResolvedValue(new Map());
+  mocks.listFeaturedMitLectures.mockResolvedValue([]);
 });
 
 describe("GET /api/courses", () => {
@@ -162,6 +166,22 @@ describe("GET /api/courses", () => {
     expect(await res.json()).toEqual({ courses: [expectedCourse] });
     expect(res.headers.get("cache-control")).toMatch(/s-maxage=600/);
     expect(mocks.listCourses).not.toHaveBeenCalled();
+    expect(mocks.listFeaturedMitLectures).not.toHaveBeenCalled();
+  });
+
+  it("includes the featured MIT starter lectures when requested by the home page", async () => {
+    mocks.listFeatured.mockResolvedValue([course]);
+    const mitLecture = {
+      id: "0b0e0c7e-5f1a-4f4b-9d55-6d2a4cbb4b11",
+      title: "Lecture 1: Algorithms and Computation",
+      courseTitle: "Introduction to Algorithms",
+      youtubeId: "ZA-tUyM_y7s",
+    };
+    mocks.listFeaturedMitLectures.mockResolvedValue([mitLecture]);
+    const res = await listGET(new Request("http://x/api/courses?featured=1&include=mitLectures"));
+    expect(await res.json()).toEqual({ courses: [expectedCourse], mitLectures: [mitLecture] });
+    expect(res.headers.get("cache-control")).toMatch(/s-maxage=600/);
+    expect(mocks.listCourses).not.toHaveBeenCalled();
   });
 
   it("leaves the lecture count null for a course nobody has opened, without counting it", async () => {
@@ -177,7 +197,7 @@ describe("GET /api/courses", () => {
     expect(mocks.listCourses).toHaveBeenCalledWith({ disciplineId: undefined, provider: undefined, q: undefined, cursor: undefined, limit: PAGE_SIZE });
   });
 
-  it.each(["discipline=abc", "provider=unknown", "cursor=-1", "cursor=5", "cursor=3.5", "cursor=1.x", "cursor=0.-2147483649", `q=${"x".repeat(101)}`])("rejects %s without querying", async (qs) => {
+  it.each(["discipline=abc", "provider=unknown", "cursor=-1", "cursor=5", "cursor=4.5", "cursor=1.x", "cursor=0.-2147483649", `q=${"x".repeat(101)}`])("rejects %s without querying", async (qs) => {
     const res = await listGET(new Request(`http://x/api/courses?${qs}`));
     expect(res.status).toBe(400);
     expect(mocks.listCourses).not.toHaveBeenCalled();
