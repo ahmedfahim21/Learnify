@@ -1,18 +1,18 @@
 import { createParser, type ElementNode } from "@openuidev/lang-core";
 
 import { screenCore } from "@/lib/openui/screenSpec";
-import { type ChatMessage, chatJson, SarvamError } from "@/lib/sarvam/client";
+import { type ChatMessage, chatJson, ChatTruncatedError, DEEPSEEK_FLASH, SarvamError } from "@/lib/sarvam/client";
 
 /**
  * A second look at a generated quiz's answer keys before it's stored. The
  * model that writes quizzes gets keys wrong (an Mcq marking the wrong option,
  * steps listed out of order), and a wrong key teaches the wrong thing. A
- * reasoning model reads each question against the lecture and says whether
+ * separate model reads each question against the lecture and says whether
  * the key is right; wrong ones are corrected (with an explanation to match),
  * and ones it can't settle are dropped.
  */
 
-export const VERIFY_MODEL = "sarvam-105b";
+export const VERIFY_MODEL = DEEPSEEK_FLASH;
 
 type QuestionType = "Mcq" | "TrueFalse" | "FillBlank" | "MatchPairs" | "OrderSteps";
 const QUESTION_TYPES = new Set<string>(["Mcq", "TrueFalse", "FillBlank", "MatchPairs", "OrderSteps"]);
@@ -67,7 +67,7 @@ export function describe(q: Question): string {
   const list = (xs: unknown[]) => xs.map((x, i) => `  ${i}. ${String(x)}`).join("\n");
   switch (q.type) {
     case "Mcq":
-      return `[${q.id}] Multiple choice: ${p.question}\nOptions:\n${list(p.options)}\nClaimed answer: option ${p.answerIndex}`;
+      return `[${q.id}] Multiple choice: ${p.question}\nOptions:\n${list(p.options)}\nClaimed answer: option ${p.answerIndex} (${(p.options as string[])[p.answerIndex]})`;
     case "TrueFalse":
       return `[${q.id}] True or false: ${p.statement}\nClaimed answer: ${p.answer ? "true" : "false"}`;
     case "FillBlank":
@@ -167,8 +167,8 @@ const askChecker = async (messages: ChatMessage[], tag: string) =>
         messages,
         model: VERIFY_MODEL,
         jsonSchema: { name: "quiz_key_check", schema: verdictsJsonSchema },
-        maxTokens: 16_000,
-        reasoningEffort: "low",
+        maxTokens: 4096,
+        reasoningEffort: "none",
       },
       // `retries` counts attempts: two gives a server error one retry.
       { tag, timeoutMs: VERIFY_TIMEOUT_MS, retries: 2 },
@@ -273,6 +273,16 @@ export function applyVerdicts(program: string, questions: Question[], verdicts: 
 export async function verifyQuiz(program: string, transcript: string, call: VerifyCall = liveVerify, tag = "quiz keys") {
   const questions = quizQuestions(program);
   if (questions.length === 0) return { program, report: { checked: 0, fixed: [], dropped: [] } as KeyReport };
-  const verdicts = await call(verifyMessages(questions, transcript), tag);
+  let verdicts: Verdict[];
+  try {
+    verdicts = await call(verifyMessages(questions, transcript), tag);
+  } catch (err) {
+    if (!(err instanceof ChatTruncatedError) || questions.length < 2) throw err;
+    const mid = Math.ceil(questions.length / 2);
+    console.warn(`${tag}: truncated verdicts for ${questions.length} questions; retrying in two batches`);
+    const batches = [questions.slice(0, mid), questions.slice(mid)];
+    const checked = await Promise.all(batches.map((batch, i) => call(verifyMessages(batch, transcript), `${tag} batch ${i + 1}`)));
+    verdicts = checked.flat();
+  }
   return applyVerdicts(program, questions, verdicts);
 }

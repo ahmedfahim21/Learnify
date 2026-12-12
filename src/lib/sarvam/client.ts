@@ -37,6 +37,13 @@ export class SarvamError extends Error {
   }
 }
 
+export class ChatTruncatedError extends SarvamError {
+  constructor(endpoint: string, maxTokens: number) {
+    super(endpoint, 200, `output truncated at max_tokens (${maxTokens})`);
+    this.name = "ChatTruncatedError";
+  }
+}
+
 function apiKey(): string {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new Error("SARVAM_API_KEY is not set. See .env.example.");
@@ -142,13 +149,12 @@ export interface ChatMessage {
   content: string;
 }
 
-/**
- * sarvam-105b always reasons before answering (reasoning is ~95% of its
- * completion tokens and counts against max_tokens), so it suits one-off
- * offline work like study packs. sarvam-105b-conversations answers in well
- * under a second with no reasoning, so it serves subtitles and doubts.
- */
-export type ChatModel = "sarvam-105b" | "sarvam-105b-conversations";
+export const DEEPSEEK_FLASH = "deepseekv4.1-flash-1017";
+export type ChatModel = "sarvam-105b" | "sarvam-105b-conversations" | typeof DEEPSEEK_FLASH;
+
+function chatEndpoint(model?: ChatModel) {
+  return model === DEEPSEEK_FLASH ? "/v2/chat/completions" : "/v1/chat/completions";
+}
 
 export interface ChatRequest {
   messages: ChatMessage[];
@@ -157,8 +163,7 @@ export interface ChatRequest {
   jsonSchema?: { name: string; schema: Record<string, unknown> };
   maxTokens?: number;
   temperature?: number;
-  /** sarvam-105b only. The API rejects "none" despite the docs listing it. */
-  reasoningEffort?: "low" | "medium" | "high";
+  reasoningEffort?: "none" | "low" | "medium" | "high";
 }
 
 export interface ChatResult {
@@ -192,18 +197,22 @@ interface ChatResponseBody {
 }
 
 export async function chat(req: ChatRequest, opts?: RequestOptions): Promise<ChatResult> {
-  const res = await sarvamFetch("/v1/chat/completions", chatBody(req, false), opts);
+  const endpoint = chatEndpoint(req.model);
+  const res = await sarvamFetch(endpoint, chatBody(req, false), opts);
   const body = (await res.json()) as ChatResponseBody;
   if (body.usage) {
     console.info(
-      `sarvam ${JSON.stringify({ endpoint: "/v1/chat/completions", model: req.model ?? "sarvam-105b", tag: opts?.tag, tokens: { prompt: body.usage.prompt_tokens ?? 0, completion: body.usage.completion_tokens ?? 0 } })}`,
+      `sarvam ${JSON.stringify({ endpoint, model: req.model ?? "sarvam-105b", tag: opts?.tag, tokens: { prompt: body.usage.prompt_tokens ?? 0, completion: body.usage.completion_tokens ?? 0 } })}`,
     );
   }
   const choice = body.choices?.[0];
+  if (req.jsonSchema && choice?.finish_reason === "length") {
+    throw new ChatTruncatedError(endpoint, req.maxTokens ?? 4096);
+  }
   const content = choice?.message?.content;
   if (typeof content !== "string") {
     throw new SarvamError(
-      "/v1/chat/completions",
+      endpoint,
       200,
       `response had no message content (finish_reason ${choice?.finish_reason ?? "none"}, completion tokens ${body.usage?.completion_tokens ?? "?"})`,
     );
@@ -226,14 +235,11 @@ export async function chatJson<T>(
   opts?: RequestOptions,
 ): Promise<{ value: T; result: ChatResult }> {
   const result = await chat(req, opts);
-  if (result.finishReason === "length") {
-    throw new SarvamError("/v1/chat/completions", 200, `output truncated at max_tokens (${req.maxTokens ?? 4096})`);
-  }
   try {
     return { value: JSON.parse(result.content) as T, result };
   } catch {
     throw new SarvamError(
-      "/v1/chat/completions",
+      chatEndpoint(req.model),
       200,
       `structured output was not valid JSON: ${result.content.slice(0, 200)}`,
     );
@@ -262,17 +268,18 @@ export async function* sseData(stream: ReadableStream<Uint8Array>): AsyncGenerat
 
 /** Stream content deltas from sarvam-105b (OpenAI-style `choices[0].delta.content` frames). */
 export async function* chatStream(req: ChatRequest, opts?: RequestOptions): AsyncGenerator<string> {
-  const res = await sarvamFetch("/v1/chat/completions", chatBody(req, true), opts);
-  if (!res.body) throw new SarvamError("/v1/chat/completions", 200, "stream had no body");
+  const endpoint = chatEndpoint(req.model);
+  const res = await sarvamFetch(endpoint, chatBody(req, true), opts);
+  if (!res.body) throw new SarvamError(endpoint, 200, "stream had no body");
   for await (const data of sseData(res.body)) {
     if (data === "[DONE]") return;
     let frame: { choices?: { delta?: { content?: string | null } }[]; error?: { message?: string } };
     try {
       frame = JSON.parse(data);
     } catch {
-      throw new SarvamError("/v1/chat/completions", 200, `malformed stream frame: ${data.slice(0, 200)}`);
+      throw new SarvamError(endpoint, 200, `malformed stream frame: ${data.slice(0, 200)}`);
     }
-    if (frame.error) throw new SarvamError("/v1/chat/completions", 200, frame.error.message ?? "stream error");
+    if (frame.error) throw new SarvamError(endpoint, 200, frame.error.message ?? "stream error");
     const delta = frame.choices?.[0]?.delta?.content;
     if (delta) yield delta;
   }

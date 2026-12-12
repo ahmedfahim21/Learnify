@@ -26,7 +26,7 @@ Watch lectures from [NPTEL](https://nptel.ac.in) and [MIT OpenCourseWare](https:
 
 - **Next.js 15**, TypeScript, Tailwind v4, Supabase (Postgres and Auth) via Drizzle.
 - **[Sarvam AI](https://www.sarvam.ai):**
-  - `sarvam-105b` answers doubts, writes notes and quizzes, and checks quiz keys;
+  - `sarvam-105b-conversations` answers doubts and writes notes and quizzes. DeepSeek Flash on Sarvam Token Factory checks the quiz answers.
   - Sarvam-Translate covers Assamese, Nepali, Konkani, Maithili, Dogri, Sanskrit and Bodo;
   - Saaras v4 turns spoken doubts into text, biased toward the lecture's own terms; Bulbul reads answers aloud.
 - **[OpenUI](https://www.openui.com):** the model writes OpenUI Lang against Learnify's own components (`src/lib/openui`), validated before it's stored.
