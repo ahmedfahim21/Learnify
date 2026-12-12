@@ -165,11 +165,12 @@ describe("GET /api/courses", () => {
     const res = await listGET(new Request("http://x/api/courses?featured=1"));
     expect(await res.json()).toEqual({ courses: [expectedCourse] });
     expect(res.headers.get("cache-control")).toMatch(/s-maxage=600/);
+    expect(mocks.listFeatured).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(mocks.listCourses).not.toHaveBeenCalled();
     expect(mocks.listFeaturedMitLectures).not.toHaveBeenCalled();
   });
 
-  it("includes the featured MIT starter lectures when requested by the home page", async () => {
+  it("serves featured NPTEL courses and MIT starter lectures in the home feed", async () => {
     mocks.listFeatured.mockResolvedValue([course]);
     const mitLecture = {
       id: "0b0e0c7e-5f1a-4f4b-9d55-6d2a4cbb4b11",
@@ -178,9 +179,12 @@ describe("GET /api/courses", () => {
       youtubeId: "ZA-tUyM_y7s",
     };
     mocks.listFeaturedMitLectures.mockResolvedValue([mitLecture]);
-    const res = await listGET(new Request("http://x/api/courses?featured=1&include=mitLectures"));
+    const res = await listGET(new Request("http://x/api/courses?featured=1&provider=nptel&include=mitLectures"));
+    expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ courses: [expectedCourse], mitLectures: [mitLecture] });
     expect(res.headers.get("cache-control")).toMatch(/s-maxage=600/);
+    expect(mocks.listFeatured).toHaveBeenCalledExactlyOnceWith("nptel");
+    expect(mocks.listFeaturedMitLectures).toHaveBeenCalledTimes(1);
     expect(mocks.listCourses).not.toHaveBeenCalled();
   });
 

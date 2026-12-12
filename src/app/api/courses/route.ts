@@ -29,7 +29,7 @@ export async function GET(request: Request): Promise<Response> {
   const { discipline, provider, q, cursor, featured, include } = parsed.data;
   if (featured) {
     const [featuredCourses, mitLectures] = await Promise.all([
-      listFeatured(),
+      listFeatured(provider),
       include === "mitLectures" ? listFeaturedMitLectures() : null,
     ]);
     return Response.json(
