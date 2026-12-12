@@ -388,6 +388,36 @@ a:hover .arr-d { transform: translateY(2px); }
   .lipi-in { animation: none; }
 }
 
+/* The lecture sources share one slot so the hero stays in place as they switch. */
+.lecture-source-logos {
+  display: inline-grid;
+  align-items: center;
+  overflow: hidden;
+}
+.lecture-source-logo {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  min-height: 3.375rem;
+  animation: lecture-source-swap 7s ease-in-out infinite;
+}
+.lecture-source-logo:nth-child(2) {
+  animation-delay: -3.5s;
+}
+.lecture-source-logos:hover .lecture-source-logo {
+  animation-play-state: paused;
+}
+@keyframes lecture-source-swap {
+  0%, 42% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0; transform: translateY(-0.75rem); }
+  51%, 92% { opacity: 0; transform: translateY(0.75rem); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lecture-source-logos { display: inline-flex; flex-wrap: wrap; gap: 0.75rem; }
+  .lecture-source-logo { animation: none; }
+}
+
 /* ---- Concept map (React Flow, in lib/openui/studyLibrary.tsx) ----------- */
 .react-flow .concept-node {
   background: var(--color-node);

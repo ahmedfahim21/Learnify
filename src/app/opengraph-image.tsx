@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 import { MARK } from "@/components/site/Logo";
+import { SOCIAL_IMAGE_ALT } from "@/lib/siteMetadata";
 
 /**
- * The link preview card: the headline, what you get, and the mark on an
- * indigo band. No URL and no language list, so it stays readable as a thumbnail.
+ * The link preview card includes the headline, lecture sources and Learnify's mark.
  *
  * Held to the same rules as the site: IBM Plex, 3px corners, hairline rules in
  * the line token, accents used as accent, and hierarchy from size and colour
@@ -19,7 +19,7 @@ import { MARK } from "@/components/site/Logo";
  * the card never silently falls back to a default sans.
  */
 
-export const alt = "Learnify: pause a lecture and ask, answers in your language";
+export const alt = SOCIAL_IMAGE_ALT;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -30,9 +30,13 @@ const SIGNAL = "#2e3f8f";
 
 
 const font = (file: string) => readFile(join(process.cwd(), "src/app/_fonts", file));
+const logo = async (file: string) =>
+  `data:image/png;base64,${(await readFile(join(process.cwd(), "public/brands", file))).toString("base64")}`;
 
 export default async function OpengraphImage() {
-  const [sans, mono] = await Promise.all([font("plex-sans-400.ttf"), font("plex-mono-400.ttf")]);
+  const [sans, mono, nptel, mitOcw] = await Promise.all([
+    font("plex-sans-400.ttf"), font("plex-mono-400.ttf"), logo("nptel.png"), logo("mit-ocw.png"),
+  ]);
 
   return new ImageResponse(
     (
@@ -53,8 +57,13 @@ export default async function OpengraphImage() {
             <span>Pause a lecture and ask.</span>
             <span style={{ color: SIGNAL }}>Answers in your language.</span>
           </div>
-          <div style={{ display: "flex", fontFamily: "Plex Mono", fontSize: 22, color: MIST }}>
-            Voice doubts · Quizzes · Flashcards · Notes
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ display: "flex", fontFamily: "Plex Mono", fontSize: 18, color: MIST }}>Lectures from</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 26 }}>
+              <img src={nptel} width={124} height={26} alt="NPTEL" />
+              <div style={{ width: 1, height: 26, background: "#c7d3ce" }} />
+              <img src={mitOcw} width={213} height={84} alt="MIT OpenCourseWare" style={{ borderRadius: 8 }} />
+            </div>
           </div>
         </div>
 
