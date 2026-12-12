@@ -8,7 +8,7 @@ export const BRANDS = {
   sarvam: { name: "Sarvam AI", href: "https://www.sarvam.ai", mark: "/brands/sarvam-mark.svg", wordmark: "/brands/sarvam-wordmark.svg", ratio: 202 / 32 },
   openui: { name: "OpenUI", href: "https://www.openui.com", mark: "/brands/openui-mark.svg", wordmark: "/brands/openui-wordmark.svg", ratio: 594 / 165 },
   nptel: { name: "NPTEL", href: "https://nptel.ac.in", mark: null, wordmark: "/brands/nptel.png", ratio: 401 / 84 },
-  mitOcw: { name: "MIT OpenCourseWare", href: "https://ocw.mit.edu", mark: null, wordmark: "/brands/mit-ocw.png", ratio: 1600 / 630 },
+  mitOcw: { name: "MIT OpenCourseWare", href: "https://ocw.mit.edu", mark: null, wordmark: "/brands/mit-ocw.svg", ratio: 4785.79 / 790.49 },
   youtube: { name: "YouTube", href: "https://www.youtube.com", mark: "/brands/youtube.svg", wordmark: null, ratio: 1 },
   github: { name: "GitHub", href: "https://github.com/ahmedfahim21/Learnify", mark: "/brands/github.svg", wordmark: null, ratio: 1 },
 } as const;
